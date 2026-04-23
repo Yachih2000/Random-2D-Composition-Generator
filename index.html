@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生成主义几何 - 全新配色版</title>
+    <style>
+        :root {
+            --bg-body: #f4f4f4;
+            --bg-panel: #ffffff;
+            --text-main: #222;
+            --text-sub: #666;
+            --accent: #111;
+            --border: #e0e0e0;
+            --radius: 8px;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+            display: flex; height: 100vh; overflow: hidden;
+        }
+
+        /* 侧边栏 */
+        aside {
+            width: 420px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column;
+            z-index: 20;
+            box-shadow: 2px 0 15px rgba(0,0,0,0.05);
+        }
+
+        .top-bar { padding: 20px; border-bottom: 1px solid var(--border); background: #fff; }
+        
+        .random-btn {
+            width: 100%; padding: 16px;
+            background: #111; color: #fff;
+            border: none; border-radius: var(--radius);
+            font-size: 1rem; font-weight: 700;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: transform 0.1s, background 0.2s;
+        }
+        .random-btn:hover { background: #333; transform: translateY(-1px); }
+        .random-btn:active { transform: scale(0.98); }
+
+        .scroll-area { flex: 1; overflow-y: auto; padding: 25px; background: #fafafa; }
+
+        .divider {
+            font-size: 0.75rem; font-weight: 800; color: var(--text-sub);
+            text-transform: uppercase; letter-spacing: 1px;
+            margin: 25px 0 15px 0; border-left: 3px solid #111; padding-left: 10px;
+        }
+
+        /* 风格 Grid */
+        .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .style-item {
+            padding: 12px; border: 1px solid var(--border); border-radius: var(--radius);
+            cursor: pointer; background: #fff; transition: 0.2s;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .style-item:hover { border-color: #999; }
+        .style-item.active { border-color: #000; background: #222; color: #fff; }
+        
+        .color-dots { display: flex; gap: 4px; flex-wrap: wrap; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1); }
+
+        /* 卡片 */
+        .control-card {
+            background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            transition: opacity 0.3s;
+        }
+        .control-card.disabled { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .card-header { display: flex; align-items: center; margin-bottom: 12px; cursor: pointer; }
+        .shape-check { width: 18px; height: 18px; accent-color: #000; margin-right: 10px; cursor: pointer; }
+        .shape-name { font-weight: 700; font-size: 0.9rem; }
+
+        .slider-row { display: flex; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
+        .slider-label { width: 65px; color: #666; font-weight: 500; }
+        .slider-input { flex: 1; height: 4px; accent-color: #000; margin: 0 10px; cursor: pointer; }
+        .slider-val { width: 35px; text-align: right; color: #999; font-variant-numeric: tabular-nums; }
+
+        /* 底部 */
+        .footer { padding: 20px; border-top: 1px solid var(--border); background: #fff; }
+        .gen-btn {
+            width: 100%; padding: 18px; border: 2px solid #000; background: #fff; color: #000;
+            font-size: 1rem; font-weight: 800; cursor: pointer; border-radius: var(--radius);
+            text-transform: uppercase; letter-spacing: 1px; transition: 0.2s;
+        }
+        .gen-btn:hover { background: #000; color: #fff; }
+
+        /* 画布 */
+        main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px; background-image: radial-gradient(#ccc 1px, transparent 1px); background-size: 20px 20px; }
+        #grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+            gap: 15px; aspect-ratio: 1; height: 90vmin; max-height: 900px;
+        }
+        canvas { width: 100%; height: 100%; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="top-bar">
+            <button class="random-btn" onclick="randomizeAll()">
+                <span>🎲 智能随机 (Smart Random)</span>
+            </button>
+            <div style="font-size:0.75rem; color:#888; margin-top:8px; text-align:center;">
+                逻辑：区间 20%-80%，激活 2-4 种图形
+            </div>
+        </div>
+
+        <div class="scroll-area">
+            <div class="divider">主题配色</div>
+            <div id="style-container" class="style-grid"></div>
+
+            <div class="divider">图形参数</div>
+            <p style="font-size:0.8rem; color:#888; margin-bottom:20px; line-height:1.5;">
+                <strong>视觉密度</strong>：100% = 纯大色块构成。<br>
+                <strong>几何张力</strong>：影响线条长度/粗细及图形扭曲。
+            </p>
+            <div id="layers-container"></div>
+        </div>
+
+        <div class="footer">
+            <button class="gen-btn" id="gen-btn">生成画面</button>
+        </div>
+    </aside>
+
+    <main>
+        <div id="grid">
+            <canvas id="c1"></canvas><canvas id="c2"></canvas><canvas id="c3"></canvas>
+            <canvas id="c4"></canvas><canvas id="c5"></canvas><canvas id="c6"></canvas>
+            <canvas id="c7"></canvas><canvas id="c8"></canvas><canvas id="c9"></canvas>
+        </div>
+    </main>
+
+    <script>
+        // --- 1. 数据配置 (New Palettes) ---
+
+        const styles = [
+            { id: 'mono', name: '纯黑白灰', colors: ['#FFFFFF', '#F2F2F2', '#A0A0A0', '#404040', '#000000'] },
+            { id: 'bauhaus', name: '包豪斯', colors: ['#D02020', '#1845A9', '#F2C21B', '#F0F0F0', '#111111'] },
+            { id: 'orange', name: '橘子汽水', colors: ['#8FDBE0', '#FFC4AF', '#FFEBD5', '#FF8D65', '#121212'] },
+            { id: 'mint', name: '薄荷山楂', colors: ['#D40D3E', '#FDF5DC', '#DA2E53', '#C9EAF8', '#430C0B'] },
+            { id: 'forest', name: '森林密友', colors: ['#9f6634', '#ffec96', '#9bb336', '#c2e391'] },
+            { id: 'snow', name: '白雪深深', colors: ['#E0DDDC', '#7B90A3', '#353338', '#B6B2B3', '#AF474E'] }
+        ];
+
+        // 图形配置
+        const shapesConfig = [
+            { id: 'rect', label: '矩形 (Rect)', density: 80, tension: 0, active: true },
+            { id: 'circle', label: '圆形 (Circle)', density: 40, tension: 20, active: true },
+            { id: 'tri', label: '三角形 (Tri)', density: 40, tension: 20, active: false },
+            { id: 'line', label: '线条 (Line)', density: 60, tension: 50, active: true },
+            { id: 'poly', label: '多边形 (Poly)', density: 30, tension: 30, active: false }
+        ];
+
+        let currentStyleIndex = 2; // 默认选中新配色之一
+
+        // --- 2. UI 构建 ---
+
+        function initUI() {
+            const styleCont = document.getElementById('style-container');
+            styleCont.innerHTML = '';
+            styles.forEach((s, idx) => {
+                const item = document.createElement('div');
+                item.className = `style-item ${idx === currentStyleIndex ? 'active' : ''}`;
+                item.onclick = () => {
+                    currentStyleIndex = idx;
+                    renderStyles();
+                };
+                item.innerHTML = `
+                    <div style="font-weight:700; font-size:0.85rem;">${s.name}</div>
+                    <div class="color-dots">
+                        ${s.colors.map(c => `<div class="dot" style="background:${c}"></div>`).join('')}
+                    </div>
+                `;
+                styleCont.appendChild(item);
+            });
+
+            renderLayers();
+        }
+
+        function renderStyles() {
+            document.querySelectorAll('.style-item').forEach((el, idx) => {
+                if(idx === currentStyleIndex) el.classList.add('active');
+                else el.classList.remove('active');
+            });
+        }
+
+        function renderLayers() {
+            const cont = document.getElementById('layers-container');
+            cont.innerHTML = '';
+            
+            shapesConfig.forEach(shape => {
+                const card = document.createElement('div');
+                card.className = `control-card ${shape.active ? '' : 'disabled'}`;
+                
+                card.innerHTML = `
+                    <div class="card-header">
+                        <input type="checkbox" class="shape-check" id="chk-${shape.id}" ${shape.active ? 'checked' : ''}>
+                        <span class="shape-name">${shape.label}</span>
+                    </div>
+                    <div class="sliders-wrap">
+                        <div class="slider-row">
+                            <span class="slider-label">视觉密度</span>
+                            <input type="range" class="slider-input" id="den-${shape.id}" min="0" max="100" value="${shape.density}">
+                            <span class="slider-val" id="val-den-${shape.id}">${shape.density}%</span>
+                        </div>
+                        <div class="slider-row">
+                            <span class="slider-label">几何张力</span>
+                            <input type="range" class="slider-input" id="ten-${shape.id}" min="0" max="100" value="${shape.tension}">
+                            <span class="slider-val" id="val-ten-${shape.id}">${shape.tension}%</span>
+                        </div>
+                    </div>
+                `;
+                cont.appendChild(card);
+
+                const chk = card.querySelector(`#chk-${shape.id}`);
+                const den = card.querySelector(`#den-${shape.id}`);
+                const ten = card.querySelector(`#ten-${shape.id}`);
+                const valDen = card.querySelector(`#val-den-${shape.id}`);
+                const valTen = card.querySelector(`#val-ten-${shape.id}`);
+
+                // Checkbox 交互
+                card.querySelector('.card-header').addEventListener('click', (e) => {
+                     if(e.target !== chk) {
+                         chk.checked = !chk.checked;
+                         updateActiveState();
+                     }
+                });
+                chk.addEventListener('change', updateActiveState);
+
+                function updateActiveState() {
+                    shape.active = chk.checked;
+                    if(shape.active) {
+                        card.classList.remove('disabled');
+                        if(shape.density === 0) {
+                            shape.density = 50; den.value = 50; valDen.innerText = '50%';
+                        }
+                    } else {
+                        card.classList.add('disabled');
+                    }
+                }
+
+                // 滑块逻辑
+                den.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value);
+                    shape.density = v;
+                    valDen.innerText = v + '%';
+                    if(v === 0 && shape.active) {
+                        shape.active = false; chk.checked = false; card.classList.add('disabled');
+                    } else if (v > 0 && !shape.active) {
+                        shape.active = true; chk.checked = true; card.classList.remove('disabled');
+                    }
+                });
+
+                ten.addEventListener('input', (e) => {
+                    const v = parseInt(e.target.value);
+                    shape.tension = v;
+                    valTen.innerText = v + '%';
+                });
+            });
+        }
+
+        // --- 3. 智能随机逻辑 ---
+
+        function randomizeAll() {
+            // 1. 随机风格
+            currentStyleIndex = Math.floor(Math.random() * styles.length);
+            renderStyles();
+
+            // 2. 随机图层 (2-4个)
+            const totalShapes = shapesConfig.length;
+            const countToActivate = Math.floor(Math.random() * 3) + 2; 
+            
+            const indices = Array.from({length: totalShapes}, (_, i) => i);
+            indices.sort(() => Math.random() - 0.5);
+            const activeIndices = new Set(indices.slice(0, countToActivate));
+
+            // 3. 应用参数 (20-80%)
+            shapesConfig.forEach((s, idx) => {
+                if(activeIndices.has(idx)) {
+                    s.active = true;
+                    s.density = Math.floor(Math.random() * 61) + 20; 
+                    s.tension = Math.floor(Math.random() * 61) + 20; 
+                } else {
+                    s.active = false;
+                    s.density = 0;
+                    s.tension = 0;
+                }
+            });
+
+            renderLayers();
+            generateAll();
+        }
+
+        // --- 4. 生成算法 ---
+
+        const rnd = (min, max) => Math.random() * (max - min) + min;
+        const rndInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+        // 决策布局策略
+        function decideLayoutStrategy(density) {
+            // 规则：密度越高，只作为大图形(MASS)的概率越大
+            // density 100 -> 100% MASS
+            if (density >= 95) return 'MASS'; 
+
+            const r = Math.random();
+            // density > 60: 倾向 MASS, 其次 FIELD
+            if (density > 60) {
+                if (r < 0.5 + (density-60)/80) return 'MASS';
+                return 'FIELD';
+            } else if (density > 30) {
+                if (r < 0.3) return 'MASS';
+                if (r < 0.7) return 'FIELD';
+                return 'SCATTER';
+            } else {
+                if (r < 0.6) return 'SCATTER';
+                return 'FIELD';
+            }
+        }
+
+        function drawShape(ctx, type, size, tension) {
+            ctx.beginPath();
+
+            // 通用张力扭曲 (非线条)
+            if (tension > 0 && type !== 'line') {
+                const t = tension * 0.01;
+                // 仿射变换
+                ctx.transform(1 + rnd(-t, t), rnd(-t, t), rnd(-t, t), 1 + rnd(-t, t), 0, 0);
+            }
+
+            if (type === 'circle') {
+                ctx.arc(0, 0, size/2, 0, Math.PI * 2);
+            } else if (type === 'rect') {
+                ctx.rect(-size/2, -size/2, size, size);
+            } else if (type === 'tri') {
+                const h = size * (Math.sqrt(3)/2);
+                ctx.moveTo(0, -h/2);
+                ctx.lineTo(-size/2, h/2);
+                ctx.lineTo(size/2, h/2);
+                ctx.closePath();
+            } else if (type === 'poly') {
+                const sides = rndInt(5, 8);
+                const a = (Math.PI*2)/sides;
+                ctx.moveTo(size/2, 0);
+                for(let i=1; i<sides; i++) ctx.lineTo(size/2 * Math.cos(a*i), size/2 * Math.sin(a*i));
+                ctx.closePath();
+            } else if (type === 'line') {
+                // 规则：张力越大，线越长 (基准长度 size, 0张力=1倍, 100张力=4倍)
+                const lenFactor = 1 + (tension / 33); 
+                const finalLen = size * lenFactor;
+                ctx.moveTo(-finalLen/2, 0);
+                ctx.lineTo(finalLen/2, 0);
+            }
+        }
+
+        function renderLayer(ctx, config, w, h, colors) {
+            const { id, density, tension } = config;
+            const layout = decideLayoutStrategy(density);
+            
+            // 规则：线条张力影响粗细
+            let lineWidth = 2;
+            if (id === 'line') {
+                const thickFactor = 1 + (tension / 40); 
+                lineWidth = (w * 0.005) * thickFactor; 
+            }
+
+            if (layout === 'MASS') {
+                // --- 巨构 (High Impact) ---
+                const count = rndInt(1, 3);
+                for(let i=0; i<count; i++) {
+                    ctx.save();
+                    ctx.translate(rnd(0, w), rnd(0, h));
+                    ctx.rotate(rnd(0, Math.PI*2));
+
+                    const size = w * rnd(0.5, 0.95); // 巨大
+                    const color = pick(colors);
+                    ctx.fillStyle = color;
+                    ctx.strokeStyle = color;
+                    
+                    if(id==='line') ctx.lineWidth = lineWidth * 5; 
+
+                    drawShape(ctx, id, size, tension);
+                    
+                    if(id==='line') ctx.stroke();
+                    else ctx.fill();
+                    ctx.restore();
+                }
+
+            } else if (layout === 'SCATTER') {
+                // --- 散布 (Low Density) ---
+                const count = rndInt(5, 12);
+                for(let i=0; i<count; i++) {
+                    ctx.save();
+                    ctx.translate(rnd(0, w), rnd(0, h));
+                    ctx.rotate(rnd(0, Math.PI*2));
+
+                    const size = w * rnd(0.05, 0.2);
+                    const color = pick(colors);
+                    ctx.fillStyle = color;
+                    ctx.strokeStyle = color;
+                    
+                    if(id==='line') ctx.lineWidth = lineWidth;
+
+                    drawShape(ctx, id, size, tension);
+
+                    if(id==='line') ctx.stroke();
+                    else {
+                        if(Math.random()>0.8) { ctx.lineWidth=size*0.05; ctx.stroke(); }
+                        else ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+            } else if (layout === 'FIELD') {
+                // --- 网格 (Texture) ---
+                const gridDiv = rndInt(3, 9);
+                const cellSize = w / gridDiv;
+                const baseSize = cellSize * 0.75;
+                const prob = Math.min(0.95, density / 100 + 0.1);
+
+                for(let r=0; r<gridDiv; r++) {
+                    for(let c=0; c<gridDiv; c++) {
+                        if(Math.random() > prob) continue;
+
+                        ctx.save();
+                        let cx = c*cellSize + cellSize/2;
+                        let cy = r*cellSize + cellSize/2;
+                        
+                        // 张力影响抖动
+                        if(tension > 60) { cx += rnd(-15,15); cy += rnd(-15,15); }
+                        
+                        ctx.translate(cx, cy);
+                        if(tension > 40) ctx.rotate(rnd(0, Math.PI*2));
+                        else ctx.rotate(rnd(-0.1, 0.1));
+
+                        const color = pick(colors);
+                        ctx.fillStyle = color;
+                        ctx.strokeStyle = color;
+
+                        if(id==='line') ctx.lineWidth = lineWidth;
+
+                        drawShape(ctx, id, baseSize, tension);
+
+                        if(id==='line') ctx.stroke();
+                        else ctx.fill();
+                        
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        function renderCanvas(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const w = 800, h = 800;
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // 背景
+            const style = styles[currentStyleIndex];
+            const palette = [...style.colors];
+            // 随机选背景色
+            const bgIndex = Math.floor(Math.random() * palette.length);
+            ctx.fillStyle = palette[bgIndex];
+            ctx.fillRect(0, 0, w, h);
+
+            let inkColors = palette.filter((_, i) => i !== bgIndex);
+            // 防止无色可用
+            if(inkColors.length === 0) inkColors = ['#000'];
+
+            shapesConfig.forEach(shape => {
+                if(shape.active && shape.density > 0) {
+                    renderLayer(ctx, shape, w, h, inkColors);
+                }
+            });
+
+            // 噪点
+            const idata = ctx.getImageData(0,0,w,h);
+            const data = idata.data;
+            for(let i=0; i<data.length; i+=4) {
+                const n = (Math.random()-0.5)*12;
+                data[i]+=n; data[i+1]+=n; data[i+2]+=n;
+            }
+            ctx.putImageData(idata, 0, 0);
+        }
+
+        function generateAll() {
+            for(let i=1; i<=9; i++) renderCanvas(`c${i}`);
+        }
+
+        initUI();
+        document.getElementById('gen-btn').addEventListener('click', generateAll);
+        setTimeout(generateAll, 100);
+
+    </script>
+</body>
+</html>
