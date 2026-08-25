@@ -1,0 +1,4420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>构图生成器</title>
+  <style>
+    :root {
+      --bg: #a8a8a5;
+      --panel: #f4f1e8;
+      --paper: #fbf7ec;
+      --ink: #272625;
+      --thumb: #CCCCCC;
+      --muted: #74716b;
+      --line: #ddd7c8;
+      --accent: #246f79;
+      --radius: 8px;
+      --shadow: 0 14px 35px rgba(33, 32, 30, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      overflow: hidden;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 384px 1fr;
+      min-width: 0;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: rgba(244, 241, 232, 0.96);
+      border-right: 1px solid rgba(39, 38, 37, 0.12);
+      box-shadow: 8px 0 28px rgba(35, 34, 32, 0.1);
+    }
+
+    .top {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(251, 247, 236, 0.72);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      line-height: 1.18;
+      letter-spacing: 0;
+      font-weight: 800;
+    }
+
+    .random-btn {
+      width: 100%;
+      min-height: 46px;
+      border-radius: var(--radius);
+      background: var(--ink);
+      color: #fffaf0;
+      font-weight: 800;
+      transition: 160ms ease;
+    }
+
+    .random-btn:hover {
+      transform: translateY(-1px);
+      background: #3b3935;
+    }
+
+    .sub {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .scroll {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .section {
+      margin-bottom: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(251, 247, 236, 0.76);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .mini-btn {
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .mini-btn.danger {
+      color: #9a4b3e;
+    }
+
+    .palette-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .image-upload {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .image-upload input {
+      display: none;
+    }
+
+    .palette-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      max-height: 68px;
+      overflow: auto;
+    }
+
+    .scheme-chip {
+      min-height: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 7px 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fffaf0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      transition: 140ms ease;
+    }
+
+    .scheme-name {
+      width: 70px;
+      min-width: 44px;
+      max-width: 110px;
+      border: 0;
+      outline: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      line-height: 1.2;
+    }
+
+    .scheme-name:focus {
+      color: var(--ink);
+    }
+
+    .scheme-chip.is-selected {
+      color: var(--ink);
+      border-color: var(--accent);
+      background: rgba(36, 111, 121, 0.1);
+      box-shadow: inset 0 0 0 1px rgba(36, 111, 121, 0.14);
+    }
+
+    .scheme-delete {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(39, 38, 37, 0.08);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .color-editor {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      max-height: 110px;
+      overflow: auto;
+    }
+
+    .color-row {
+      min-width: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 6px 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fffaf0;
+      cursor: pointer;
+      transition: 140ms ease;
+      user-select: none;
+    }
+
+    .color-row.is-selected {
+      border-color: var(--accent);
+      background: rgba(36, 111, 121, 0.1);
+      box-shadow: inset 0 0 0 1px rgba(36, 111, 121, 0.14);
+    }
+
+    .color-swatch {
+      flex: 0 0 auto;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(39, 38, 37, 0.18);
+    }
+
+    .color-value {
+      width: 70px;
+      height: 20px;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .color-delete {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(39, 38, 37, 0.08);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .group {
+      margin-bottom: 12px;
+    }
+
+    .group:last-child {
+      margin-bottom: 0;
+    }
+
+    .group-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .category-name {
+      min-width: 0;
+      width: 112px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 800;
+      padding: 3px 0;
+    }
+
+    .category-name:focus {
+      outline: none;
+      color: var(--ink);
+      box-shadow: 0 2px 0 var(--accent);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .group-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .category-upload {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .category-upload input {
+      display: none;
+    }
+
+    .chip {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .chip-pill {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 7px 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fffaf0;
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+      transition: 140ms ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .chip.is-selected .chip-pill {
+      border-color: var(--accent);
+      background: rgba(36, 111, 121, 0.11);
+      box-shadow: inset 0 0 0 1px rgba(36, 111, 121, 0.14);
+    }
+
+    .chip:not(.is-selected) .chip-pill {
+      color: rgba(39, 38, 37, 0.62);
+      background: rgba(255, 250, 240, 0.5);
+    }
+
+    .chip:not(.is-selected) .kind-mark {
+      opacity: 0.52;
+    }
+
+    .kind-mark {
+      flex: 0 0 auto;
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--thumb);
+    }
+
+    .keyword-thumb {
+      width: 20px;
+      height: 20px;
+      display: block;
+      overflow: visible;
+    }
+
+    .tag-line span::before {
+      content: "";
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: 2px;
+    }
+
+    .tag-line span[data-kind="area"]::before {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      background: #ff6e22;
+    }
+
+    .tag-line span[data-kind="line"]::before {
+      width: 13px;
+      height: 3px;
+      border-radius: 999px;
+      background: #099ee9;
+    }
+
+    .chip-delete {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(39, 38, 37, 0.08);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      flex: 0 0 auto;
+    }
+
+    .chip-delete:hover {
+      background: rgba(39, 38, 37, 0.16);
+      color: var(--ink);
+    }
+
+    .footer {
+      padding: 15px 18px 18px;
+      border-top: 1px solid var(--line);
+      background: rgba(251, 247, 236, 0.88);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action {
+      min-height: 40px;
+      border-radius: 7px;
+      font-weight: 800;
+      transition: 140ms ease;
+    }
+
+    .action.primary {
+      background: var(--ink);
+      color: #fffaf0;
+    }
+
+    .action.secondary {
+      background: #fffaf0;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .action:hover {
+      transform: translateY(-1px);
+    }
+
+    main {
+      min-width: 0;
+      min-height: 0;
+      padding: 26px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    .gallery-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin: 0;
+      color: #242321;
+    }
+
+    .gallery-head h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+      font-weight: 820;
+    }
+
+    .gallery-head p {
+      margin: 6px 0 0;
+      color: rgba(39, 38, 37, 0.68);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .tag-line {
+      max-width: 46vw;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .tag-line span {
+      padding: 6px 9px;
+      border-radius: 999px;
+      background: rgba(251, 247, 236, 0.58);
+      color: rgba(39, 38, 37, 0.74);
+      font-size: 12px;
+      border: 1px solid rgba(39, 38, 37, 0.1);
+    }
+
+    .tag-line .empty-tags::before {
+      display: none;
+    }
+
+    .grid {
+      width: min(100%, calc(100vh - 128px));
+      max-height: calc(100vh - 128px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-self: start;
+      justify-self: center;
+    }
+
+    .tile {
+      position: relative;
+      aspect-ratio: var(--tile-ratio, 1 / 1);
+      min-width: 0;
+      min-height: 0;
+      border-radius: 2px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      background: #fffaf0;
+    }
+
+    .tile > svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .tile-actions {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transition: 140ms ease;
+      pointer-events: none;
+    }
+
+    .tile:hover .tile-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .tile-btn,
+    .copy-one {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      background: rgba(39, 38, 37, 0.92);
+      color: #fffaf0;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .tile-btn.secondary {
+      background: rgba(251, 247, 236, 0.92);
+      color: var(--ink);
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 22px;
+      padding: 10px 14px;
+      border-radius: 7px;
+      background: var(--ink);
+      color: #fffaf0;
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: 180ms ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1120px) {
+      body { overflow: auto; }
+
+      .app {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+
+      main {
+        display: block;
+        overflow: auto;
+      }
+
+      .grid {
+        width: 100%;
+        max-height: none;
+        aspect-ratio: auto;
+        grid-template-columns: repeat(2, minmax(180px, 1fr));
+        grid-template-rows: none;
+        gap: 18px;
+      }
+
+      .tag-line {
+        max-width: none;
+        justify-content: flex-start;
+      }
+
+      .gallery-head {
+        align-items: flex-start;
+        flex-direction: column;
+        margin: 0 0 18px;
+      }
+    }
+
+    @media (max-width: 620px) {
+      main { padding: 16px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="top">
+        <h1>构图生成器</h1>
+        <button id="randomTop" class="random-btn">随机生成 9 张</button>
+      </div>
+
+      <div class="scroll">
+        <section class="section">
+          <div class="section-head">
+            <h2>配色方案</h2>
+          </div>
+          <div class="palette-tools">
+            <button id="addPaletteScheme" class="mini-btn">新方案</button>
+            <label class="image-upload">
+              图片提色
+              <input id="paletteImage" type="file" accept="image/*">
+            </label>
+            <button id="addColor" class="mini-btn">加色</button>
+            <button id="resetColors" class="mini-btn">重置</button>
+          </div>
+          <div id="paletteTabs" class="palette-tabs"></div>
+          <div id="paletteGrid" class="color-editor"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <h2>关键词选择</h2>
+            <div class="group-actions">
+              <button id="addCategory" class="mini-btn">添加分类</button>
+              <button id="restoreBuiltins" class="mini-btn">恢复默认</button>
+            </div>
+          </div>
+          <div id="keywordGroups"></div>
+        </section>
+      </div>
+
+      <div class="footer">
+        <button id="generate" class="action primary">重新生成</button>
+        <button id="downloadAll" class="action secondary">下载全部</button>
+      </div>
+    </aside>
+
+    <main>
+      <div id="gallery" class="grid"></div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast">已生成</div>
+
+  <script>
+    const paletteVersion = "boolean-motifs-2026-08-10";
+    const defaultColors = ["#F9CD46", "#FC7146", "#75DDFA", "#A99FFF", "#FC92C3", "#33394A"];
+    const previousColorDefaultColors = ["#dce9ed", "#099ee9", "#ff6e22", "#ffeb00", "#009b78", "#222223", "#ff9bd7"];
+    const highContrastBwDefaultColors = ["#f7f7f4", "#050505", "#2a2a2a", "#6f6f6f", "#b8b8b4", "#deded9", "#ffffff"];
+    const previousBwDefaultColors = ["#f2f2ef", "#111111", "#343434", "#676767", "#9b9b9b", "#c8c8c4", "#ffffff"];
+    const minActiveColors = 3;
+    const maxActiveColors = 5;
+    const maxSchemeColors = 10;
+    const outputSvgSize = "402px";
+    const paletteSchemesKey = "compositionGeneratorPaletteSchemesV1";
+    const activePaletteSchemeKey = "compositionGeneratorActivePaletteV1";
+
+    const defaultGroups = [
+      {
+        id: "period",
+        title: "默认",
+        items: []
+      }
+    ];
+    let baseGroups = loadCategoryGroups();
+
+    const initialPaletteSchemes = loadPaletteSchemes();
+    const initialActivePaletteId = loadActivePaletteId(initialPaletteSchemes);
+    const initialScheme = paletteSchemeById(initialPaletteSchemes, initialActivePaletteId) || initialPaletteSchemes[0];
+    const initialColors = initialScheme.colors;
+
+    const state = {
+      paletteSchemes: initialPaletteSchemes,
+      activePaletteId: initialScheme.id,
+      colors: initialColors,
+      activeColorIndexes: new Set(normalizeActiveColorIndexes(initialScheme.active, initialColors)),
+      seed: Date.now() % 1000000,
+      selected: new Set(),
+      removedBuiltins: loadRemovedBuiltins(),
+      custom: loadCustomIcons(),
+      modes: [],
+      svgs: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const builtinItems = () => baseGroups.flatMap(group => group.items.map(item => ({ ...item, group: group.title, groupId: group.id }))).filter(item => !state.removedBuiltins.has(item.id));
+    const selectedBuiltinItems = () => builtinItems().filter(item => state.selected.has(item.id));
+    const selectedCustomItems = () => state.custom.filter(item => state.selected.has(item.id));
+    const selectedItems = () => [...selectedBuiltinItems(), ...selectedCustomItems()];
+    const palette = () => ({ colors: normalizedColors() });
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+    function clonePlain(value) {
+      return JSON.parse(JSON.stringify(value || null));
+    }
+
+    function cloneDefaultGroups() {
+      return defaultGroups.map(group => ({
+        ...group,
+        items: group.items.map(item => ({ ...item }))
+      }));
+    }
+
+    function loadCategoryGroups() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("womenIllustrationGroupsV26") || "null");
+        if (!Array.isArray(saved) || !saved.length) return cloneDefaultGroups();
+        const cleaned = saved
+          .map(group => {
+            const id = /^[a-z0-9_-]+$/i.test(String(group.id || "")) ? String(group.id) : uniqueGroupId();
+            const rawTitle = String(group.title || "").trim().slice(0, 18) || "未命名";
+            return {
+              id,
+              title: id === "period" && rawTitle === "\u751f\u7406\u671f" ? "默认" : rawTitle,
+              items: Array.isArray(group.items) ? group.items.map(item => ({
+                id: String(item.id || ""),
+                text: String(item.text || "").trim().slice(0, 18) || "图形",
+                symbol: String(item.symbol || item.id || "basicCircle"),
+                kind: item.kind === "line" ? "line" : "area"
+              })).filter(item => item.id) : []
+            };
+          })
+          .filter(group => group.id && group.title);
+        return cleaned.length ? cleaned : cloneDefaultGroups();
+      } catch (err) {
+        return cloneDefaultGroups();
+      }
+    }
+
+    function saveCategoryGroups() {
+      try {
+        localStorage.setItem("womenIllustrationGroupsV26", JSON.stringify(baseGroups));
+      } catch (err) {}
+    }
+
+    function uniqueGroupId() {
+      return `category-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    }
+
+    function normalizeCustomGroupId(groupId) {
+      const id = !groupId || groupId === "shared" || groupId === "basic" ? (baseGroups[0]?.id || "period") : String(groupId);
+      return baseGroups.some(group => group.id === id) ? id : (baseGroups[0]?.id || "period");
+    }
+
+    function addCategory() {
+      const raw = typeof window !== "undefined" && window.prompt ? window.prompt("分类名称", "新分类") : "新分类";
+      if (raw === null) return;
+      const title = String(raw || "").trim().slice(0, 18);
+      if (!title) {
+        showToast("请输入分类名称");
+        return;
+      }
+      baseGroups.push({ id: uniqueGroupId(), title, items: [] });
+      saveCategoryGroups();
+      renderKeywords();
+      showToast("已添加分类");
+    }
+
+    function renameCategory(groupId, value) {
+      const group = baseGroups.find(item => item.id === groupId);
+      if (!group) return false;
+      const title = String(value || "").trim().slice(0, 18);
+      if (!title) {
+        showToast("分类名称不能为空");
+        return false;
+      }
+      group.title = title;
+      saveCategoryGroups();
+      renderKeywords();
+      showToast("已修改分类名称");
+      return true;
+    }
+
+    function deleteCategory(groupId) {
+      if (baseGroups.length <= 1) {
+        showToast("至少保留 1 个分类");
+        return;
+      }
+      const group = baseGroups.find(item => item.id === groupId);
+      if (!group) return;
+      const customInGroup = state.custom.filter(item => item.groupId === groupId);
+      const hasContent = group.items.length || customInGroup.length;
+      const ok = !hasContent
+        || typeof window === "undefined"
+        || !window.confirm
+        || window.confirm(`删除「${group.title}」分类？分类下的上传图标也会删除。`);
+      if (!ok) return;
+      group.items.forEach(item => {
+        state.selected.delete(item.id);
+        state.removedBuiltins.delete(item.id);
+      });
+      customInGroup.forEach(item => state.selected.delete(item.id));
+      state.custom = state.custom.filter(item => item.groupId !== groupId);
+      baseGroups = baseGroups.filter(item => item.id !== groupId);
+      saveCategoryGroups();
+      saveCustomIcons();
+      saveRemovedBuiltins();
+      renderKeywords();
+      generateNine(true);
+      showToast("已删除分类");
+    }
+
+    function restoreDefaultCategories() {
+      baseGroups = cloneDefaultGroups();
+      state.removedBuiltins = new Set();
+      state.custom = state.custom.map(item => ({
+        ...item,
+        groupId: normalizeCustomGroupId(item.groupId)
+      }));
+      saveCategoryGroups();
+      saveRemovedBuiltins();
+      saveCustomIcons();
+      renderKeywords();
+      generateNine(true);
+      showToast("已恢复默认分类");
+    }
+
+    function rngFrom(seed) {
+      let t = seed + 0x6D2B79F5;
+      return function() {
+        t += 0x6D2B79F5;
+        let x = Math.imul(t ^ t >>> 15, 1 | t);
+        x ^= x + Math.imul(x ^ x >>> 7, 61 | x);
+        return ((x ^ x >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function pick(arr, rng) {
+      return arr[Math.floor(rng() * arr.length)];
+    }
+
+    function shuffle(arr, rng) {
+      return [...arr].sort(() => rng() - 0.5);
+    }
+
+    function shape(tag, attrs, body = "") {
+      const text = Object.entries(attrs).map(([key, val]) => `${key}="${String(val).replaceAll('"', "&quot;")}"`).join(" ");
+      return `<${tag}${text ? " " + text : ""}>${body}</${tag}>`;
+    }
+
+    function path(attrs) {
+      return shape("path", attrs);
+    }
+
+    function defaultPaletteSchemes() {
+      return [{
+        id: "scheme-default",
+        name: "默认",
+        colors: [...defaultColors],
+        active: defaultActiveColorIndexes(defaultColors)
+      }];
+    }
+
+    function uniquePaletteId() {
+      return `scheme-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    }
+
+    function cleanSchemeColors(colors) {
+      const cleaned = (Array.isArray(colors) ? colors : [])
+        .map(normalizedHex)
+        .filter(Boolean)
+        .slice(0, maxSchemeColors);
+      return cleaned.length ? cleaned : [...defaultColors];
+    }
+
+    function loadLegacyColors() {
+      try {
+        if (localStorage.getItem("womenIllustrationPaletteVersion") !== paletteVersion) return [...defaultColors];
+        const saved = JSON.parse(localStorage.getItem("womenIllustrationColors") || "null");
+        if (!Array.isArray(saved) || !saved.length) return [...defaultColors];
+        return samePalette(saved, highContrastBwDefaultColors)
+          || samePalette(saved, previousBwDefaultColors)
+          || samePalette(saved, previousColorDefaultColors)
+          ? [...defaultColors]
+          : cleanSchemeColors(saved);
+      } catch (err) {
+        return [...defaultColors];
+      }
+    }
+
+    function loadPaletteSchemes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(paletteSchemesKey) || "null");
+        if (Array.isArray(saved) && saved.length) {
+          const cleaned = saved.map((scheme, index) => {
+            const colors = cleanSchemeColors(scheme.colors);
+            return {
+              id: String(scheme.id || `scheme-${index}`),
+              name: String(scheme.name || `方案 ${index + 1}`).trim().slice(0, 12) || `方案 ${index + 1}`,
+              colors,
+              active: normalizeActiveColorIndexes(scheme.active, colors)
+            };
+          }).filter(scheme => scheme.id && scheme.colors.length);
+          if (cleaned.length) return cleaned;
+        }
+      } catch (err) {}
+      const legacy = cleanSchemeColors(loadLegacyColors());
+      return [{
+        id: "scheme-default",
+        name: "默认",
+        colors: legacy,
+        active: defaultActiveColorIndexes(legacy)
+      }];
+    }
+
+    function paletteSchemeById(schemes, id) {
+      return (schemes || []).find(scheme => scheme.id === id) || null;
+    }
+
+    function loadActivePaletteId(schemes) {
+      try {
+        const saved = localStorage.getItem(activePaletteSchemeKey);
+        return paletteSchemeById(schemes, saved) ? saved : (schemes[0]?.id || "scheme-default");
+      } catch (err) {
+        return schemes[0]?.id || "scheme-default";
+      }
+    }
+
+    function activePaletteScheme() {
+      return paletteSchemeById(state.paletteSchemes, state.activePaletteId) || state.paletteSchemes[0];
+    }
+
+    function syncActivePaletteState() {
+      const scheme = activePaletteScheme();
+      if (!scheme) return;
+      scheme.colors = cleanSchemeColors(state.colors);
+      scheme.active = normalizeActiveColorIndexes([...state.activeColorIndexes], scheme.colors);
+      state.colors = scheme.colors;
+      state.activeColorIndexes = new Set(scheme.active);
+    }
+
+    function savePaletteSchemes() {
+      try {
+        syncActivePaletteState();
+        localStorage.setItem(paletteSchemesKey, JSON.stringify(state.paletteSchemes));
+        localStorage.setItem(activePaletteSchemeKey, state.activePaletteId);
+      } catch (err) {}
+    }
+
+    function saveColors() {
+      savePaletteSchemes();
+    }
+
+    function defaultActiveColorIndexes(colors) {
+      const count = colors.length;
+      return Array.from({ length: count }, (_, index) => index);
+    }
+
+    function normalizeActiveColorIndexes(indexes, colors) {
+      const limit = colors.length;
+      const unique = [];
+      (Array.isArray(indexes) ? indexes : []).forEach(index => {
+        const value = Number(index);
+        if (Number.isInteger(value) && value >= 0 && value < limit && !unique.includes(value)) {
+          unique.push(value);
+        }
+      });
+      for (let index = 0; unique.length < 1 && index < limit; index += 1) {
+        if (!unique.includes(index)) unique.push(index);
+      }
+      return unique;
+    }
+
+    function saveActiveColorIndexes() {
+      savePaletteSchemes();
+    }
+
+    function ensureActiveColorIndexes() {
+      const next = normalizeActiveColorIndexes([...state.activeColorIndexes], state.colors);
+      state.activeColorIndexes = new Set(next);
+      return next;
+    }
+
+    function normalizedColorPool() {
+      const valid = state.colors.filter(color => /^#[0-9a-f]{6}$/i.test(color));
+      return valid.length ? [...valid] : [...defaultColors];
+    }
+
+    function normalizedColors() {
+      const colors = normalizedColorPool();
+      const active = normalizeActiveColorIndexes([...state.activeColorIndexes], colors);
+      return active.map(index => colors[index]);
+    }
+
+    function activatePaletteScheme(id) {
+      const scheme = paletteSchemeById(state.paletteSchemes, id);
+      if (!scheme) return;
+      syncActivePaletteState();
+      state.activePaletteId = scheme.id;
+      state.colors = cleanSchemeColors(scheme.colors);
+      state.activeColorIndexes = new Set(normalizeActiveColorIndexes(scheme.active, state.colors));
+      savePaletteSchemes();
+      renderPalettes();
+      generateNine(true);
+    }
+
+    function addPaletteScheme(colors = defaultColors, name = "方案") {
+      syncActivePaletteState();
+      const index = state.paletteSchemes.length + 1;
+      const schemeColors = cleanSchemeColors(colors);
+      const scheme = {
+        id: uniquePaletteId(),
+        name: `${name} ${index}`.slice(0, 12),
+        colors: schemeColors,
+        active: defaultActiveColorIndexes(schemeColors)
+      };
+      state.paletteSchemes.push(scheme);
+      state.activePaletteId = scheme.id;
+      state.colors = [...scheme.colors];
+      state.activeColorIndexes = new Set(scheme.active);
+      savePaletteSchemes();
+      renderPalettes();
+      generateNine(true);
+    }
+
+    function deletePaletteScheme(id) {
+      if (state.paletteSchemes.length <= 1) {
+        showToast("至少保留 1 套方案");
+        return;
+      }
+      const index = state.paletteSchemes.findIndex(scheme => scheme.id === id);
+      if (index < 0) return;
+      state.paletteSchemes.splice(index, 1);
+      if (state.activePaletteId === id) {
+        const next = state.paletteSchemes[Math.max(0, index - 1)] || state.paletteSchemes[0];
+        state.activePaletteId = next.id;
+        state.colors = [...next.colors];
+        state.activeColorIndexes = new Set(normalizeActiveColorIndexes(next.active, next.colors));
+      }
+      savePaletteSchemes();
+      renderPalettes();
+      generateNine(true);
+      showToast("已删除配色方案");
+    }
+
+    function renamePaletteScheme(id, value, commit = false) {
+      const scheme = paletteSchemeById(state.paletteSchemes, id);
+      if (!scheme) return false;
+      const fallback = scheme.name || "方案";
+      const name = String(value || "").trim().slice(0, 12);
+      if (!name && !commit) return false;
+      scheme.name = name || fallback || "方案";
+      savePaletteSchemes();
+      return true;
+    }
+
+    function samePalette(a, b) {
+      return Array.isArray(a)
+        && Array.isArray(b)
+        && a.length === b.length
+        && a.every((color, index) => String(color).toLowerCase() === String(b[index]).toLowerCase());
+    }
+
+    function normalizedHex(value) {
+      const text = String(value || "").trim();
+      const short = text.match(/^#?([0-9a-f]{3})$/i);
+      if (short) return `#${short[1].split("").map(char => char + char).join("")}`.toUpperCase();
+      const full = text.match(/^#?([0-9a-f]{6})$/i);
+      return full ? `#${full[1]}`.toUpperCase() : null;
+    }
+
+    function itemKind(item) {
+      return item && item.kind === "line" ? "line" : "area";
+    }
+
+    function colorLuminance(hex) {
+      const clean = String(hex || "").replace("#", "");
+      if (!/^[0-9a-f]{6}$/i.test(clean)) return 0.5;
+      const parts = [0, 2, 4].map(start => parseInt(clean.slice(start, start + 2), 16) / 255);
+      const linear = parts.map(value => value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    }
+
+    function structuralColorIndexes(colors, rng, minContrast = 0.1) {
+      const bgLum = colorLuminance(colors[0]);
+      const choices = colors
+        .map((color, index) => ({ index, contrast: Math.abs(colorLuminance(color) - bgLum) }))
+        .filter(item => item.index !== 0 && item.contrast >= minContrast)
+        .sort((a, b) => b.contrast - a.contrast);
+      const fallback = colors.map((_, index) => index).filter(index => index !== 0);
+      return choices.length ? choices.map(item => item.index) : (fallback.length ? fallback : [0]);
+    }
+
+    function renderPalettes() {
+      syncActivePaletteState();
+      ensureActiveColorIndexes();
+      $("paletteTabs").innerHTML = state.paletteSchemes.map((scheme, index) => `
+        <div class="scheme-chip ${scheme.id === state.activePaletteId ? "is-selected" : ""}" data-palette-scheme="${scheme.id}" role="button" tabindex="0" aria-pressed="${scheme.id === state.activePaletteId ? "true" : "false"}">
+          <input class="scheme-name" type="text" value="${escapeAttr(scheme.name || `方案 ${index + 1}`)}" data-scheme-name="${scheme.id}" spellcheck="false" aria-label="配色方案名称">
+          <button type="button" class="scheme-delete" data-delete-scheme="${scheme.id}" aria-label="删除配色方案">×</button>
+        </div>
+      `).join("");
+      $("paletteGrid").innerHTML = state.colors.map((color, index) => `
+        <div class="color-row ${state.activeColorIndexes.has(index) ? "is-selected" : ""}" data-toggle-color="${index}" role="button" tabindex="0" aria-pressed="${state.activeColorIndexes.has(index) ? "true" : "false"}">
+          <span class="color-swatch" style="background:${color}"></span>
+          <input class="color-value" type="text" value="${color.toUpperCase()}" data-color-hex="${index}" spellcheck="false">
+          <button class="color-delete" data-delete-color="${index}">×</button>
+        </div>
+      `).join("");
+    }
+
+    function renderRatios() {
+      document.documentElement.style.setProperty("--tile-ratio", "1 / 1");
+    }
+
+    function renderKeywords() {
+      $("keywordGroups").innerHTML = baseGroups.map(group => `
+        <div class="group">
+          <div class="group-title">
+            <input class="category-name" type="text" value="${escapeAttr(group.title)}" data-rename-group="${group.id}" spellcheck="false" aria-label="分类名称">
+            <div class="group-actions">
+              <label class="category-upload">
+                上传
+                <input type="file" accept=".svg,image/svg+xml" multiple data-upload-group="${group.id}">
+              </label>
+              <button class="mini-btn" data-group="${group.id}">全选</button>
+              <button class="mini-btn danger" data-delete-group="${group.id}">删除</button>
+            </div>
+          </div>
+          <div class="chips">
+            ${group.items.filter(item => !state.removedBuiltins.has(item.id)).map(item => chipHtml({ ...item, groupId: group.id, builtin: true })).join("")}
+            ${state.custom.filter(item => item.groupId === group.id).map(item => chipHtml(item)).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function chipHtml(item) {
+      const kind = itemKind(item);
+      return `
+        <span class="chip ${state.selected.has(item.id) ? "is-selected" : ""}" data-kind="${kind}">
+          <span class="chip-pill" role="button" tabindex="0" aria-pressed="${state.selected.has(item.id) ? "true" : "false"}" data-toggle-icon="${item.id}">
+            <span class="kind-mark">${thumbnailMarkup(item)}</span>
+            <span>${item.text}</span>
+            <button type="button" class="chip-delete" data-delete-icon="${item.id}" data-delete-kind="${item.custom ? "custom" : "builtin"}">×</button>
+          </span>
+        </span>
+      `;
+    }
+
+    function escapeAttr(value) {
+      return String(value || "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    }
+
+    function thumbnailMarkup(item) {
+      if (item && item.custom) {
+        return `<svg class="keyword-thumb" viewBox="${escapeAttr(item.viewBox || "0 0 100 100")}" aria-hidden="true">${item.inner}</svg>`;
+      }
+      if (itemKind(item) === "line") {
+        return `<svg class="keyword-thumb" viewBox="-180 -180 360 360" aria-hidden="true">${renderLineSymbol(item, ["#fffaf0", "currentColor", "currentColor", "currentColor", "currentColor", "currentColor"], "#fffaf0", rngFrom(7))}</svg>`;
+      }
+      const profile = symbolProfile(item?.symbol);
+      const kind = profile.primary[0] || "pebble";
+      return `<svg class="keyword-thumb" viewBox="-180 -180 360 360" aria-hidden="true">${motifPrimitive(kind, "currentColor", "#fffaf0")}</svg>`;
+    }
+
+    function renderActiveTags() {
+      if (!$("activeTags")) return;
+      const tags = selectedItems().slice(0, 16);
+      $("activeTags").innerHTML = tags.length
+        ? tags.map(item => `<span data-kind="${itemKind(item)}">${item.text}</span>`).join("")
+        : `<span class="empty-tags">未选择关键词</span>`;
+    }
+
+    function saveCustomIcons() {
+      try {
+        localStorage.setItem("womenIllustrationCustomIcons", JSON.stringify(state.custom));
+      } catch (err) {}
+    }
+
+    function saveRemovedBuiltins() {
+      try {
+        localStorage.setItem("womenIllustrationRemovedBuiltins", JSON.stringify([...state.removedBuiltins]));
+      } catch (err) {}
+    }
+
+    function loadRemovedBuiltins() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem("womenIllustrationRemovedBuiltins") || "[]"));
+      } catch (err) {
+        return new Set();
+      }
+    }
+
+    function loadCustomIcons() {
+      try {
+        return JSON.parse(localStorage.getItem("womenIllustrationCustomIcons") || "[]").map(icon => ({
+          ...icon,
+          groupId: normalizeCustomGroupId(icon.groupId),
+          kind: icon.kind === "line" ? "line" : "area",
+          inner: cleanCustomSvgInner(String(icon.inner || ""))
+        }));
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function classifySvgKind(svg) {
+      let stroked = 0;
+      let filled = 0;
+      svg.querySelectorAll("path, line, polyline, polygon, circle, ellipse, rect").forEach(node => {
+        const stroke = node.getAttribute("stroke");
+        const fill = node.getAttribute("fill");
+        if (stroke && stroke !== "none" && stroke !== "transparent") stroked += 1;
+        if ((fill && fill !== "none" && fill !== "transparent") || (!fill && !stroke)) filled += 1;
+      });
+      return stroked > 0 && filled === 0 ? "line" : "area";
+    }
+
+    function sanitizeSvg(text) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, "image/svg+xml");
+      const svg = doc.querySelector("svg");
+      if (!svg || doc.querySelector("parsererror")) return null;
+      const kind = classifySvgKind(svg);
+      svg.querySelectorAll("script, style, foreignObject, iframe, object, embed, text, tspan").forEach(node => node.remove());
+      convertSvgBasicShapes(svg, doc);
+      svg.querySelectorAll("*").forEach(node => {
+        [...node.attributes].forEach(attr => {
+          if (/^on/i.test(attr.name) || /javascript:/i.test(attr.value) || ["style", "class", "id", "color"].includes(attr.name)) node.removeAttribute(attr.name);
+        });
+        normalizeSvgPaint(node, kind);
+      });
+      const viewBox = svg.getAttribute("viewBox") || `0 0 ${svg.getAttribute("width") || 100} ${svg.getAttribute("height") || 100}`;
+      return { viewBox, inner: svg.innerHTML, kind };
+    }
+
+    function cleanCustomSvgInner(inner) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`, "image/svg+xml");
+      const svg = doc.querySelector("svg");
+      if (!svg || doc.querySelector("parsererror")) {
+        return normalizeSvgPaintText(inner
+          .replace(/<text[\s\S]*?<\/text>/gi, "")
+          .replace(/<text\b[^>]*\/>/gi, "")
+          .replace(/<tspan[\s\S]*?<\/tspan>/gi, "")
+          .replace(/<tspan\b[^>]*\/>/gi, ""));
+      }
+      svg.querySelectorAll("script, style, foreignObject, iframe, object, embed, text, tspan").forEach(node => node.remove());
+      convertSvgBasicShapes(svg, doc);
+      svg.querySelectorAll("*").forEach(node => {
+        [...node.attributes].forEach(attr => {
+          if (/^on/i.test(attr.name) || /javascript:/i.test(attr.value) || ["style", "class", "id", "color"].includes(attr.name)) node.removeAttribute(attr.name);
+        });
+        normalizeSvgPaint(node, classifySvgKind(svg));
+      });
+      return svg.innerHTML;
+    }
+
+    function normalizeSvgPaintText(inner) {
+      return String(inner || "")
+        .replace(/\sstyle=(["'])[\s\S]*?\1/gi, "")
+        .replace(/\sclass=(["'])[\s\S]*?\1/gi, "")
+        .replace(/\sid=(["'])[\s\S]*?\1/gi, "")
+        .replace(/\scolor=(["'])[\s\S]*?\1/gi, "")
+        .replace(/\sfill=(["'])(?!none|transparent)[^"']*\1/gi, ' fill="currentColor"')
+        .replace(/\sstroke=(["'])(?!none|transparent)[^"']*\1/gi, ' stroke="currentColor"');
+    }
+
+    function normalizeSvgPaint(node, kind) {
+      const tag = node.tagName ? node.tagName.toLowerCase() : "";
+      if (!["path", "g", "svg", "defs", "clipPath"].includes(tag)) return;
+      const stroke = node.getAttribute("stroke");
+      const fill = node.getAttribute("fill");
+      const hasStroke = stroke && stroke !== "none" && stroke !== "transparent";
+      const hasFill = fill && fill !== "none" && fill !== "transparent";
+      if (kind === "line" || (hasStroke && !hasFill)) {
+        node.setAttribute("fill", "none");
+        node.setAttribute("stroke", "currentColor");
+        if (!node.getAttribute("stroke-width")) node.setAttribute("stroke-width", "12");
+        node.setAttribute("stroke-linecap", "round");
+        node.setAttribute("stroke-linejoin", "round");
+        return;
+      }
+      node.setAttribute("fill", "currentColor");
+      node.removeAttribute("stroke");
+      node.removeAttribute("stroke-width");
+    }
+
+    function convertSvgBasicShapes(svg, doc) {
+      const ns = "http://www.w3.org/2000/svg";
+      const number = (value, fallback = 0) => Number.parseFloat(String(value || fallback).replace("px", "")) || fallback;
+      const replace = (node, d, skip = []) => {
+        const p = doc.createElementNS(ns, "path");
+        [...node.attributes].forEach(attr => {
+          if (!skip.includes(attr.name)) p.setAttribute(attr.name, attr.value);
+        });
+        p.setAttribute("d", d);
+        node.replaceWith(p);
+      };
+
+      svg.querySelectorAll("circle").forEach(node => {
+        const cx = number(node.getAttribute("cx"));
+        const cy = number(node.getAttribute("cy"));
+        const r = number(node.getAttribute("r"), 1);
+        replace(node, circlePath(cx, cy, r), ["cx", "cy", "r"]);
+      });
+
+      svg.querySelectorAll("ellipse").forEach(node => {
+        const cx = number(node.getAttribute("cx"));
+        const cy = number(node.getAttribute("cy"));
+        const rx = number(node.getAttribute("rx"), 1);
+        const ry = number(node.getAttribute("ry"), 1);
+        replace(node, ellipsePath(cx, cy, rx, ry), ["cx", "cy", "rx", "ry"]);
+      });
+
+      svg.querySelectorAll("rect").forEach(node => {
+        const x = number(node.getAttribute("x"));
+        const y = number(node.getAttribute("y"));
+        const w = number(node.getAttribute("width"), 1);
+        const h = number(node.getAttribute("height"), 1);
+        const r = number(node.getAttribute("rx") || node.getAttribute("ry"));
+        replace(node, roundedRectPath(x, y, w, h, r), ["x", "y", "width", "height", "rx", "ry"]);
+      });
+
+      svg.querySelectorAll("line").forEach(node => {
+        const x1 = number(node.getAttribute("x1"));
+        const y1 = number(node.getAttribute("y1"));
+        const x2 = number(node.getAttribute("x2"));
+        const y2 = number(node.getAttribute("y2"));
+        replace(node, `M${x1},${y1} L${x2},${y2}`, ["x1", "y1", "x2", "y2"]);
+      });
+
+      svg.querySelectorAll("polygon, polyline").forEach(node => {
+        const points = String(node.getAttribute("points") || "").trim().split(/\s+/).map(pair => pair.split(",").map(Number));
+        const d = points.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ") + (node.tagName.toLowerCase() === "polygon" ? " Z" : "");
+        if (points.length) replace(node, d, ["points"]);
+      });
+    }
+
+    function uploadIcons(files, groupId) {
+      [...files].forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const parsed = sanitizeSvg(String(reader.result));
+          if (!parsed) {
+            showToast("有 SVG 无法读取");
+            return;
+          }
+          const id = `custom-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+          const name = file.name.replace(/\.svg$/i, "").slice(0, 18) || "自定义图标";
+          state.custom.push({ id, text: name, groupId, symbol: "custom", custom: true, ...parsed });
+          state.selected.add(id);
+          saveCustomIcons();
+          renderKeywords();
+          generateNine(true);
+          showToast("SVG 已加入关键词");
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    function stripNumber(value, fallback = 0) {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Number(parsed.toFixed(4)) : fallback;
+    }
+
+    function appendOrMergeAttribute(rawAttrs, name, value) {
+      if (value === undefined || value === null || value === "") return rawAttrs;
+      const escaped = escapeAttr(value);
+      const matcher = new RegExp(`\\s${name}=(["'])([\\s\\S]*?)\\1`, "i");
+      if (name === "transform") {
+        const existing = rawAttrs.match(matcher);
+        if (existing) return rawAttrs.replace(matcher, ` ${name}="${escaped} ${existing[2]}"`);
+      }
+      if (name === "opacity") {
+        const opacity = Number(value);
+        if (!Number.isFinite(opacity) || opacity >= 0.999) return rawAttrs;
+        const existing = rawAttrs.match(matcher);
+        if (existing) {
+          const merged = stripNumber(Number(existing[2]) * opacity, opacity);
+          return rawAttrs.replace(matcher, ` ${name}="${merged}"`);
+        }
+      }
+      if (matcher.test(rawAttrs)) return rawAttrs.replace(matcher, ` ${name}="${escaped}"`);
+      return `${rawAttrs} ${name}="${escaped}"`;
+    }
+
+    function applyPathAttributes(body, attrs = {}) {
+      return String(body || "").replace(/<path\b([^>]*?)(\/?)>/gi, (match, rawAttrs, closingSlash) => {
+        const selfClosing = closingSlash || /\s\/\s*$/.test(rawAttrs) ? "/" : "";
+        let next = rawAttrs.replace(/\s\/\s*$/, "");
+        next = appendOrMergeAttribute(next, "transform", attrs.transform);
+        next = appendOrMergeAttribute(next, "opacity", attrs.opacity);
+        next = appendOrMergeAttribute(next, "color", attrs.color);
+        return `<path${next}${selfClosing}>`;
+      });
+    }
+
+    function needsGroupTransform(body) {
+      return /<(svg|g)\b/i.test(String(body || ""));
+    }
+
+    function groupTransform(transform, body, opacity = 1) {
+      const opacityAttr = Number(opacity) < 0.999 ? ` opacity="${stripNumber(opacity, 1)}"` : "";
+      return `<g${opacityAttr} transform="${escapeAttr(transform)}">${body}</g>`;
+    }
+
+    function withTransform(x, y, scale, rot, body) {
+      const transform = `translate(${x} ${y}) rotate(${rot}) scale(${scale})`;
+      return needsGroupTransform(body) ? groupTransform(transform, body) : applyPathAttributes(body, { transform });
+    }
+
+    function withTransformXY(x, y, sx, sy, rot, body, opacity = 1) {
+      const transform = `translate(${x} ${y}) rotate(${rot}) scale(${sx} ${sy})`;
+      if (needsGroupTransform(body)) return groupTransform(transform, body, opacity);
+      return applyPathAttributes(body, {
+        transform,
+        opacity
+      });
+    }
+
+    function filled(d, fill, opacity = 1) {
+      return path({ d, fill, opacity });
+    }
+
+    function linePath(d, stroke, width, opacity = 1) {
+      return path({ d, fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round", opacity });
+    }
+
+    function circlePath(cx, cy, r) {
+      return `M${cx + r},${cy} A${r},${r} 0 1 0 ${cx - r},${cy} A${r},${r} 0 1 0 ${cx + r},${cy} Z`;
+    }
+
+    function ellipsePath(cx, cy, rx, ry) {
+      return `M${cx + rx},${cy} A${rx},${ry} 0 1 0 ${cx - rx},${cy} A${rx},${ry} 0 1 0 ${cx + rx},${cy} Z`;
+    }
+
+    function roundedRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      return `M${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h - rr} Q${x + w},${y + h} ${x + w - rr},${y + h} H${x + rr} Q${x},${y + h} ${x},${y + h - rr} V${y + rr} Q${x},${y} ${x + rr},${y} Z`;
+    }
+
+    function starPath(points, r1, r2) {
+      let d = "";
+      for (let i = 0; i < points * 2; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / points;
+        const r = i % 2 ? r2 : r1;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        d += `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)} `;
+      }
+      return `${d}Z`;
+    }
+
+    function pebbleObject(colors) {
+      return filled("M-96,-22 C-96,-88 -26,-126 48,-96 C120,-66 134,12 86,72 C38,132 -62,118 -102,44 C-114,20 -110,-2 -96,-22 Z", colors[4]);
+    }
+
+    function darkPebbleObject(colors) {
+      return filled("M-108,-18 C-104,-94 -20,-118 54,-78 C130,-36 126,56 58,98 C-18,144 -124,80 -108,-18 Z", colors[2]);
+    }
+
+    function roundTriangleObject(colors) {
+      return filled("M0,-126 C24,-126 38,-104 52,-80 L130,56 C148,90 126,116 88,116 H-88 C-126,116 -148,90 -130,56 L-52,-80 C-38,-104 -24,-126 0,-126 Z", colors[4]);
+    }
+
+    function darkRoundTriangleObject(colors) {
+      return filled("M-2,-118 C22,-120 40,-92 54,-66 L118,52 C138,90 112,116 70,112 H-92 C-130,110 -146,82 -126,48 L-50,-70 C-36,-94 -24,-116 -2,-118 Z", colors[2]);
+    }
+
+    function orbitObject(colors, bg) {
+      return `${filled(ellipsePath(0, 0, 132, 118), colors[4])}${filled(ellipsePath(0, 0, 82, 72), bg)}${filled(ellipsePath(48, -36, 42, 44), colors[4])}`;
+    }
+
+    function darkOrbitObject(colors, bg) {
+      return `${filled(ellipsePath(0, 0, 128, 110), colors[2])}${filled(ellipsePath(-6, 4, 78, 66), bg)}${filled(ellipsePath(48, -34, 36, 38), colors[3])}`;
+    }
+
+    function softTileObject(colors) {
+      return filled("M-112,-72 C-96,-104 72,-112 106,-78 C126,-58 122,58 98,78 C68,104 -76,108 -110,80 C-134,58 -134,-42 -112,-72 Z", colors[3]);
+    }
+
+    function capsuleObject(colors) {
+      return filled("M-104,-48 H54 C100,-48 124,-22 116,16 C110,52 78,70 28,64 L-112,48 C-136,44 -146,20 -136,-8 C-128,-34 -122,-48 -104,-48 Z", colors[2]);
+    }
+
+    function twinObject(colors) {
+      return `${filled(ellipsePath(-36, 0, 58, 82), colors[2])}${filled(ellipsePath(38, -6, 52, 88), colors[3])}`;
+    }
+
+    function drop(colors) {
+      return filled("M0,-104 C62,-52 106,5 77,64 C49,123 -42,122 -76,62 C-108,4 -48,-54 0,-104 Z", colors[3]);
+    }
+
+    function moon(colors, bg) {
+      return `${filled(circlePath(0, 0, 92), colors[2])}${filled(circlePath(38, -12, 92), bg)}`;
+    }
+
+    function cycle(colors) {
+      return `${linePath("M-116,0 C-86,-82 72,-92 112,-12 C152,70 16,126 -68,66 C-110,36 -128,0 -116,0 Z", colors[2], 22, 0.94)}${filled(circlePath(92, -16, 24), colors[1])}`;
+    }
+
+    function wave(colors) {
+      return filled("M-132,-50 C-84,-88 -42,-8 0,-48 C46,-92 84,-18 132,-54 L132,50 C82,14 42,90 0,48 C-44,8 -82,90 -132,46 Z", colors[1]);
+    }
+
+    function softBurst(colors) {
+      return filled(starPath(14, 112, 78), colors[2]);
+    }
+
+    function windowSymbol(colors) {
+      return `${filled(roundedRectPath(-126, -86, 252, 172, 24), colors[1])}${filled(roundedRectPath(-82, -48, 164, 96, 10), colors[0])}${linePath("M-96,-62 H96 V62 H-96 Z", colors[5], 16, 0.68)}`;
+    }
+
+    function spark(colors) {
+      return filled(starPath(8, 112, 54), colors[2]);
+    }
+
+    function chart(colors) {
+      return `${filled(roundedRectPath(-126, -88, 252, 176, 10), colors[0])}${filled(roundedRectPath(-94, -54, 96, 22, 5), colors[2])}${filled(roundedRectPath(-94, -18, 58, 22, 5), colors[3])}${linePath("M-86,44 C-48,-44 -18,44 18,-20 S68,-62 94,-30", colors[1], 17, 0.95)}`;
+    }
+
+    function flag(colors) {
+      return `${linePath("M-74,112 V-104", colors[5], 14, 0.9)}${filled("M-74,-104 C-12,-138 38,-84 104,-110 V-6 C42,24 -6,-34 -74,-4 Z", colors[2])}`;
+    }
+
+    function milestone(colors) {
+      return `${linePath("M-126,62 H126", colors[5], 15, 0.82)}${filled(circlePath(-74, 32, 34), colors[1])}${filled(circlePath(0, -12, 38), colors[2])}${filled(circlePath(78, -58, 32), colors[3])}`;
+    }
+
+    function heartbeat(colors) {
+      return linePath("M-138,4 H-76 L-52,-58 L-20,82 L18,-78 L54,4 H138", colors[3], 18, 0.95);
+    }
+
+    function nest(colors) {
+      return `${filled(ellipsePath(0, 10, 134, 88), colors[4], 0.58)}${linePath("M-110,2 C-70,-76 70,-76 110,2 C72,76 -72,76 -110,2 Z", colors[5], 16, 0.78)}${filled(circlePath(-26, -2, 34), colors[2])}${filled(circlePath(38, 14, 24), colors[1])}`;
+    }
+
+    function halo(colors) {
+      return `${filled(roundedRectPath(-132, -82, 264, 164, 42), colors[4], 0.55)}${filled("M-70,0 C-36,-60 36,-60 70,0 C38,70 -38,70 -70,0 Z", colors[2])}`;
+    }
+
+    function ticket(colors) {
+      return `${filled(roundedRectPath(-142, -54, 284, 108, 12), colors[1])}${filled(circlePath(-96, 0, 26), colors[0])}${filled(circlePath(96, 0, 26), colors[0])}`;
+    }
+
+    function softBlock(colors) {
+      return `${filled(roundedRectPath(-126, -72, 252, 144, 12), colors[0])}${filled(circlePath(-44, -6, 40), colors[2])}${filled("M-2,48 L44,-48 L92,48 Z", colors[1])}`;
+    }
+
+    function tag(colors) {
+      return `${filled("M-128,-64 H42 L124,4 L52,76 H-128 Z", colors[2])}${filled(circlePath(-82, 8, 20), colors[1])}`;
+    }
+
+    function fold(colors) {
+      return `${filled("M-126,-78 H62 L126,-14 V88 H-126 Z", colors[0])}${linePath("M62,-78 V-14 H126", colors[1], 18, 0.88)}`;
+    }
+
+    function beanShape(colors) {
+      return filled("M-118,-10 C-112,-88 -20,-112 42,-70 C116,-20 116,72 38,98 C-56,130 -138,70 -118,-10 Z", colors[1]);
+    }
+
+    function scallopShape(colors) {
+      return filled("M-112,62 C-138,18 -116,-38 -70,-48 C-58,-98 14,-116 44,-70 C102,-82 138,-28 112,20 C146,64 96,118 48,88 C10,128 -54,112 -58,68 C-78,80 -98,76 -112,62 Z", colors[4]);
+    }
+
+    function roundedDiamond(colors) {
+      return filled("M0,-118 C44,-116 116,-42 118,0 C116,44 42,116 0,118 C-44,116 -116,42 -118,0 C-116,-44 -42,-116 0,-118 Z", colors[4]);
+    }
+
+    function petalCluster(colors) {
+      return `${filled(ellipsePath(0, -54, 42, 78), colors[2])}${filled(ellipsePath(58, 10, 42, 78), colors[3])}${filled(ellipsePath(-58, 10, 42, 78), colors[1])}${filled(ellipsePath(0, 50, 46, 70), colors[4])}`;
+    }
+
+    function archShape(colors) {
+      return filled("M-100,100 V-12 C-100,-76 -56,-118 0,-118 C56,-118 100,-76 100,-12 V100 Z", colors[1]);
+    }
+
+    function pillStack(colors) {
+      return `${filled(roundedRectPath(-92, -96, 184, 62, 31), colors[2])}${filled(roundedRectPath(-108, -26, 216, 62, 31), colors[3])}${filled(roundedRectPath(-78, 44, 156, 62, 31), colors[4])}`;
+    }
+
+    function notchBlock(colors) {
+      return filled("M-108,-92 H58 C104,-92 124,-58 96,-22 C138,14 108,92 42,92 H-108 Z", colors[3]);
+    }
+
+    function frameOutline(colors) {
+      return linePath("M-120,-82 H120 V82 H-120 Z M-72,-42 H72 V42 H-72 Z", colors[5], 15, 0.82);
+    }
+
+    function asymBlob(colors) {
+      return filled("M-130,-18 C-126,-100 -30,-130 42,-84 C120,-34 142,50 74,104 C6,158 -104,98 -130,-18 Z", colors[4]);
+    }
+
+    function customViewBoxTransform(viewBox) {
+      const parts = String(viewBox || "0 0 100 100").trim().split(/[,\s]+/).map(Number);
+      const [minX, minY, width, height] = parts.length === 4 && parts.every(Number.isFinite)
+        ? parts
+        : [0, 0, 100, 100];
+      const sx = width ? 200 / width : 2;
+      const sy = height ? 200 / height : 2;
+      return `translate(-100 -100) scale(${stripNumber(sx, 1)} ${stripNumber(sy, 1)}) translate(${stripNumber(-minX, 0)} ${stripNumber(-minY, 0)})`;
+    }
+
+    function customSvgMarkup(item, color = "currentColor") {
+      const inner = colorizeCustomSvgInner(item.inner, color);
+      return `<g><svg x="-100" y="-100" width="200" height="200" viewBox="${escapeAttr(item.viewBox || "0 0 100 100")}" overflow="visible">${inner}</svg></g>`;
+    }
+
+    function colorizeCustomSvgInner(inner, color = "currentColor") {
+      const nextColor = escapeAttr(color || "currentColor");
+      return String(inner || "").replace(/\bcurrentColor\b/g, nextColor);
+    }
+
+    function lineWaveSymbol(colors) {
+      return linePath("M-156,4 C-104,-52 -54,48 0,-6 C54,-62 104,44 156,-10", colors[1], 18, 0.9);
+    }
+
+    function lineCycleSymbol(colors) {
+      return linePath("M-126,8 C-106,-88 78,-100 126,-6 C168,78 22,140 -76,68 C-118,38 -136,10 -126,8 Z", colors[1], 18, 0.86);
+    }
+
+    function lineChartSymbol(colors) {
+      return linePath("M-138,54 C-88,-44 -42,30 0,-34 S82,-76 138,-18", colors[1], 18, 0.9);
+    }
+
+    function colorAt(colors, index) {
+      return colors[((index % colors.length) + colors.length) % colors.length];
+    }
+
+    function motifPart(x, y, scale, rot, body, opacity = 1) {
+      const transform = `translate(${x} ${y}) rotate(${rot}) scale(${scale})`;
+      if (needsGroupTransform(body)) return groupTransform(transform, body, opacity);
+      return applyPathAttributes(body, {
+        transform,
+        opacity
+      });
+    }
+
+    function motifColors(colors, rng) {
+      const ranked = structuralColorIndexes(colors, rng, 0.08);
+      const pool = ranked.length ? ranked : colors.map((_, index) => index).filter(index => index !== 0);
+      const mainIndex = pick(pool, rng);
+      const supportPool = pool.filter(index => index !== mainIndex);
+      const supportIndex = supportPool.length ? pick(supportPool, rng) : mainIndex;
+      const accentPool = pool.filter(index => index !== mainIndex && index !== supportIndex);
+      const accentIndex = accentPool.length ? pick(accentPool, rng) : supportIndex;
+      return {
+        bg: colors[0],
+        main: colorAt(colors, mainIndex),
+        support: colorAt(colors, supportIndex),
+        accent: colorAt(colors, accentIndex),
+        dark: colorAt(colors, pool[0] || mainIndex)
+      };
+    }
+
+    function motifPrimitive(kind, fill, bg) {
+      const shapes = {
+        pebble: () => filled("M-126,-14 C-122,-94 -28,-132 50,-92 C132,-50 148,54 68,112 C-12,168 -140,94 -126,-14 Z", fill),
+        drop: () => filled("M0,-136 C78,-70 132,0 94,78 C56,156 -58,154 -96,76 C-134,0 -62,-70 0,-136 Z", fill),
+        disk: () => filled(ellipsePath(0, 0, 132, 116), fill),
+        ring: () => `${filled(ellipsePath(0, 0, 140, 122), fill)}${filled(ellipsePath(18, 4, 84, 72), bg)}`,
+        crescent: () => `${filled(ellipsePath(0, 0, 132, 118), fill)}${filled(ellipsePath(42, -16, 118, 106), bg)}`,
+        triangle: () => filled("M0,-140 C28,-140 48,-112 64,-82 L142,56 C164,96 134,126 88,126 H-88 C-134,126 -164,96 -142,56 L-64,-82 C-48,-112 -28,-140 0,-140 Z", fill),
+        block: () => filled("M-130,-86 C-108,-126 82,-130 122,-84 C146,-56 142,68 112,94 C78,122 -82,124 -122,92 C-152,66 -154,-50 -130,-86 Z", fill),
+        tile: () => filled(roundedRectPath(-132, -86, 264, 172, 22), fill),
+        capsule: () => filled("M-128,-54 H58 C112,-54 142,-24 132,18 C122,62 84,82 28,74 L-130,54 C-158,50 -172,20 -160,-14 C-148,-44 -140,-54 -128,-54 Z", fill)
+      };
+      return (shapes[kind] || shapes.pebble)();
+    }
+
+    function symbolProfile(symbol) {
+      const map = {
+        basicCircle: { primary: ["disk"], support: ["disk"], cut: ["disk"], echo: true },
+        basicTriangle: { primary: ["triangle"], support: ["triangle"], cut: ["triangle", "capsule"], echo: true },
+        basicRect: { primary: ["tile", "block"], support: ["tile", "block"], cut: ["tile", "disk"], echo: false },
+        basicCapsule: { primary: ["capsule"], support: ["capsule"], cut: ["capsule", "tile"], echo: true },
+        basicRing: { primary: ["ring"], support: ["ring", "disk"], cut: ["disk"], echo: false },
+        basicPebble: { primary: ["pebble"], support: ["pebble"], cut: ["pebble", "capsule"], echo: false },
+        drop: { primary: ["drop"], support: ["drop", "pebble"], cut: ["drop", "capsule"], echo: false },
+        moon: { primary: ["crescent"], support: ["crescent", "disk"], cut: ["disk"], echo: false },
+        softBurst: { primary: ["triangle"], support: ["triangle", "disk"], cut: ["triangle"], echo: true },
+        window: { primary: ["tile"], support: ["tile", "block"], cut: ["tile"], echo: false },
+        sprout: { primary: ["triangle"], support: ["triangle", "pebble"], cut: ["triangle"], echo: false },
+        spark: { primary: ["triangle"], support: ["triangle"], cut: ["triangle"], echo: true },
+        flag: { primary: ["capsule"], support: ["capsule", "tile"], cut: ["capsule"], echo: false },
+        growth: { primary: ["pebble"], support: ["pebble", "triangle"], cut: ["pebble"], echo: false },
+        milestone: { primary: ["capsule"], support: ["capsule", "ring"], cut: ["capsule"], echo: true },
+        nest: { primary: ["ring"], support: ["ring", "pebble"], cut: ["disk"], echo: false },
+        halo: { primary: ["ring"], support: ["ring", "disk"], cut: ["disk"], echo: false },
+        ticket: { primary: ["capsule"], support: ["capsule"], cut: ["disk"], echo: false },
+        softBlock: { primary: ["block", "tile"], support: ["block", "tile"], cut: ["tile"], echo: false },
+        tag: { primary: ["capsule"], support: ["capsule", "triangle"], cut: ["capsule"], echo: false },
+        fold: { primary: ["tile"], support: ["tile", "block"], cut: ["tile"], echo: false }
+      };
+      return map[symbol] || { primary: ["pebble"], support: ["pebble"], cut: ["capsule"], echo: false };
+    }
+
+    function cutShapeFor(kind, fill, bg) {
+      return motifPrimitive(kind, fill, bg);
+    }
+
+    function centerRotatedEcho(profile, tones, bg, rng, axisRot) {
+      if (!profile.echo || rng() < 0.68) return "";
+      const count = rng() > 0.62 ? 3 : 2;
+      const step = pick([58, 72, 90, 120], rng);
+      const start = -step * (count - 1) / 2;
+      const scale = 0.42 + rng() * 0.08;
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        const rot = axisRot + start + i * step;
+        const fill = i % 2 ? tones.accent : tones.support;
+        const echoKind = pick(profile.primary, rng);
+        parts.push(motifPart(0, 0, scale, rot, motifPrimitive(echoKind, fill, bg), 0.64));
+      }
+      return parts.join("");
+    }
+
+    function renderBooleanMotif(item, colors, bg, rng) {
+      if (item && item.custom) {
+        const tones = motifColors(colors, rng);
+        const axisRot = pick([-24, -12, 0, 12, 24], rng) + (rng() - 0.5) * 4;
+        const mainCustom = customSvgMarkup(item, tones.main);
+        const supportCustom = customSvgMarkup(item, tones.support);
+        return [
+          rng() > 0.52 ? motifPart(24, 22, 0.92, axisRot - 8, supportCustom, 0.32) : "",
+          motifPart(0, 0, 1, axisRot, mainCustom, 1)
+        ].join("");
+      }
+
+      const tones = motifColors(colors, rng);
+      const profile = symbolProfile(item?.symbol);
+      const kind = pick(profile.primary, rng);
+      const supportKind = pick(profile.support.length ? profile.support : profile.primary, rng);
+      const cutKind = pick(profile.cut.length ? profile.cut : profile.primary, rng);
+      const dir = rng() > 0.5 ? 1 : -1;
+      const axisRot = pick([-28, -18, -10, 0, 12, 22, 34], rng) + (rng() - 0.5) * 4;
+      const supportX = -dir * (34 + rng() * 18);
+      const supportY = 24 + rng() * 18;
+      const cutX = dir * (30 + rng() * 22);
+      const cutY = -18 + rng() * 42;
+      const cutScale = 0.34 + rng() * 0.14;
+      const parts = [
+        motifPart(supportX, supportY, 0.78 + rng() * 0.12, axisRot - dir * 10, motifPrimitive(supportKind, tones.support, bg), 0.74),
+        centerRotatedEcho(profile, tones, bg, rng, axisRot),
+        motifPart(0, 0, 1, axisRot, motifPrimitive(kind, tones.main, bg), 1),
+        motifPart(cutX, cutY, cutScale, axisRot + dir * 18, cutShapeFor(cutKind, bg, bg), 1)
+      ];
+      if (rng() > 0.64 && profile.cut.includes("capsule")) {
+        parts.push(motifPart(-dir * 16, 42 + rng() * 10, 0.46, axisRot + dir * 72, motifPrimitive("capsule", bg, bg), 1));
+      }
+      return parts.join("");
+    }
+
+    function renderAreaSymbol(item, colors, bg, rng = Math.random) {
+      return renderBooleanMotif(item, colors, bg, rng);
+    }
+
+    function renderAreaPrimitiveForItem(item, fill, bg, rng = Math.random) {
+      if (item && item.custom) return customSvgMarkup(item, fill);
+      const profile = symbolProfile(item?.symbol);
+      const kind = pick(profile.primary.length ? profile.primary : ["pebble"], rng);
+      return motifPrimitive(kind, fill, bg);
+    }
+
+    function renderPrimaryAreaSymbol(item, colors, bg, rng = Math.random) {
+      const tones = motifColors(colors, rng);
+      return renderAreaPrimitiveForItem(item, tones.main, bg, rng);
+    }
+
+    function renderLineSymbol(item, colors, bg, rng = Math.random) {
+      if (item && item.custom) {
+        return customSvgMarkup(item, colors[1] || "currentColor");
+      }
+      const families = {
+        cycle: [lineCycleSymbol],
+        wave: [lineWaveSymbol],
+        chart: [lineChartSymbol],
+        heartbeat: [heartbeat]
+      };
+      const fn = pick(families[item?.symbol] || [lineWaveSymbol], rng);
+      return fn(colors, bg);
+    }
+
+    function renderSymbol(item, colors, bg, rng = Math.random) {
+      return itemKind(item) === "line" ? renderLineSymbol(item, colors, bg, rng) : renderPrimaryAreaSymbol(item, colors, bg, rng);
+    }
+
+    function blobPath(cx, cy, rx, ry) {
+      return `M${cx - rx},${cy - ry * 0.08} C${cx - rx * 0.94},${cy - ry * 0.82} ${cx - rx * 0.18},${cy - ry * 1.08} ${cx + rx * 0.48},${cy - ry * 0.76} C${cx + rx * 1.18},${cy - ry * 0.42} ${cx + rx * 1.02},${cy + ry * 0.58} ${cx + rx * 0.34},${cy + ry * 0.9} C${cx - rx * 0.38},${cy + ry * 1.24} ${cx - rx * 1.12},${cy + ry * 0.72} ${cx - rx},${cy - ry * 0.08} Z`;
+    }
+
+    function fieldShape(field, colors) {
+      const fill = colors[field.colorIndex % colors.length];
+      const d = field.kind === "blob"
+        ? blobPath(field.cx, field.cy, field.rx, field.ry)
+        : field.kind === "ellipse"
+          ? ellipsePath(field.cx, field.cy, field.rx, field.ry)
+          : roundedRectPath(field.x, field.y, field.w, field.h, field.r);
+      const attrs = {
+        d,
+        fill,
+        transform: field.rot ? `rotate(${field.rot} ${field.cx || field.x + field.w / 2} ${field.cy || field.y + field.h / 2})` : ""
+      };
+      if (field.opacity !== undefined) attrs.opacity = field.opacity;
+      return path(attrs);
+    }
+
+    function fieldLayer(template, colors, rng) {
+      return template.fields.map(field => fieldShape(field, colors)).join("");
+    }
+
+    function sweepCurve(template, colors, rng) {
+      if (!template.curves.length) return "";
+      return template.curves.map((curve, index) => linePath(curve.d, colors[curve.colorIndex % colors.length], curve.width, curve.opacity)).join("");
+    }
+
+    function fillColorIndex(colors, rng) {
+      const choices = structuralColorIndexes(colors, rng, 0.12).filter(index => index !== colors.length - 1);
+      return pick(choices.length ? choices : colors.map((_, index) => index), rng);
+    }
+
+    function strokeColorIndex(colors, rng) {
+      const choices = structuralColorIndexes(colors, rng, 0.16);
+      return pick(choices.length ? choices : [0], rng);
+    }
+
+    function decideLayoutStrategy(density, rng) {
+      if (density >= 92) return "MASS";
+      const r = rng();
+      if (density > 64) return r < 0.68 ? "MASS" : "FIELD";
+      if (density > 34) {
+        if (r < 0.34) return "MASS";
+        if (r < 0.78) return "FIELD";
+        return "SCATTER";
+      }
+      return r < 0.58 ? "SCATTER" : "FIELD";
+    }
+
+    function makeMassPlan(w, h, u, rng, strategy) {
+      const quiet = [
+        { x: w * 0.46, y: h * 0.52, s: 1.78 * u, r: -8, system: "overlap" },
+        { x: w * 0.36, y: h * 0.62, s: 1.94 * u, r: 12, system: "opposition" },
+        { x: w * 0.66, y: h * 0.38, s: 1.72 * u, r: -16, system: "diagonal" },
+        { x: w * 0.58, y: h * 0.6, s: 1.86 * u, r: 8, system: "overlap" }
+      ];
+      const cropped = [
+        { x: w * 0.06, y: h * 0.52, s: 3.35 * u, r: -10, system: "edge" },
+        { x: w * 0.86, y: h * 0.24, s: 3.08 * u, r: 16, system: "edge" },
+        { x: w * 0.5, y: h * 0.98, s: 3.62 * u, r: 4, system: "edge" },
+        { x: w * 0.18, y: h * 0.16, s: 2.92 * u, r: -24, system: "edge" }
+      ];
+      const field = [
+        { x: w * 0.7, y: h * 0.6, s: 1.46 * u, r: -10, system: "diagonal" },
+        { x: w * 0.36, y: h * 0.68, s: 1.52 * u, r: 14, system: "opposition" },
+        { x: w * 0.66, y: h * 0.34, s: 1.42 * u, r: 8, system: "overlap" }
+      ];
+      const scatter = [
+        { x: w * 0.34, y: h * 0.44, s: 1.42 * u, r: -14, system: "rhythm" },
+        { x: w * 0.62, y: h * 0.58, s: 1.36 * u, r: 10, system: "rhythm" },
+        { x: w * 0.48, y: h * 0.34, s: 1.32 * u, r: 4, system: "overlap" }
+      ];
+      if (strategy === "FIELD") return pick(field, rng);
+      if (strategy === "SCATTER") return pick(scatter, rng);
+      return rng() < 0.44 ? pick(cropped, rng) : pick(quiet, rng);
+    }
+
+    function supportFieldFromAnchor(w, h, colors, rng, strategy, anchor) {
+      const colorIndex = fillColorIndex(colors, rng);
+      const side = anchor.x > w * 0.5 ? -1 : 1;
+      const vertical = anchor.y > h * 0.5 ? -1 : 1;
+      const system = anchor.system || "overlap";
+      if (system === "edge") {
+        return {
+          kind: pick(["blob", "ellipse"], rng),
+          cx: clamp(anchor.x + side * w * (0.22 + rng() * 0.12), -w * 0.22, w * 1.22),
+          cy: clamp(anchor.y + vertical * h * (0.18 + rng() * 0.12), -h * 0.18, h * 1.18),
+          rx: w * (0.28 + rng() * 0.16),
+          ry: h * (0.22 + rng() * 0.14),
+          colorIndex,
+          opacity: strategy === "MASS" ? 0.58 + rng() * 0.22 : 0.64 + rng() * 0.2,
+          rot: anchor.r * 0.35 + (-12 + rng() * 24)
+        };
+      }
+      if (system === "opposition") {
+        return {
+          kind: "rect",
+          x: anchor.x > w * 0.5 ? w * -0.12 : w * 0.44,
+          y: anchor.y > h * 0.5 ? h * 0.04 : h * 0.62,
+          w: w * (0.5 + rng() * 0.22),
+          h: h * (0.2 + rng() * 0.16),
+          r: rng() > 0.55 ? 36 : 4,
+          colorIndex,
+          opacity: 0.58 + rng() * 0.22,
+          rot: -18 + rng() * 36
+        };
+      }
+      if (system === "diagonal") {
+        return {
+          kind: "rect",
+          x: anchor.x > w * 0.5 ? w * -0.16 : w * 0.2,
+          y: anchor.y > h * 0.5 ? h * 0.06 : h * 0.54,
+          w: w * (0.82 + rng() * 0.22),
+          h: h * (0.11 + rng() * 0.12),
+          r: rng() > 0.7 ? 32 : 3,
+          colorIndex,
+          opacity: 0.6 + rng() * 0.2,
+          rot: anchor.r + (anchor.x > w * 0.5 ? -18 : 18)
+        };
+      }
+      return {
+        kind: pick(["blob", "ellipse"], rng),
+        cx: anchor.x + side * w * (0.14 + rng() * 0.1),
+        cy: anchor.y + vertical * h * (0.1 + rng() * 0.1),
+        rx: w * (0.22 + rng() * 0.16),
+        ry: h * (0.18 + rng() * 0.14),
+        colorIndex,
+        opacity: 0.56 + rng() * 0.2,
+        rot: anchor.r * 0.45 + (-18 + rng() * 36)
+      };
+    }
+
+    function makeFieldLayer(w, h, colors, rng, density, strategy, anchor) {
+      const fields = [];
+      if (anchor) {
+        fields.push(supportFieldFromAnchor(w, h, colors, rng, strategy, anchor));
+        if (strategy === "FIELD" && density > 58 && rng() > 0.48) {
+          const side = anchor.x > w * 0.5 ? -1 : 1;
+          fields.push({
+            kind: "ellipse",
+            cx: anchor.x + side * w * (0.34 + rng() * 0.1),
+            cy: anchor.y > h * 0.5 ? h * (0.12 + rng() * 0.16) : h * (0.72 + rng() * 0.12),
+            rx: w * (0.18 + rng() * 0.1),
+            ry: h * (0.12 + rng() * 0.1),
+            colorIndex: fillColorIndex(colors, rng),
+            opacity: 0.5 + rng() * 0.2,
+            rot: -12 + rng() * 24
+          });
+        }
+        return fields.map(field => fieldShape(field, colors)).join("");
+      }
+      const count = strategy === "FIELD" && density > 52 && rng() > 0.3 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const kind = pick(["blob", "ellipse", "rect", "band"], rng);
+        const colorIndex = fillColorIndex(colors, rng);
+        if (kind === "rect") {
+          fields.push({
+            kind,
+            x: w * (-0.18 + rng() * 0.82),
+            y: h * (-0.1 + rng() * 0.84),
+            w: w * (0.42 + rng() * 0.42),
+            h: h * (0.16 + rng() * 0.28),
+            r: rng() > 0.55 ? 30 : 4,
+            colorIndex,
+            opacity: strategy === "FIELD" ? 0.52 + rng() * 0.28 : 0.28 + rng() * 0.28,
+            rot: -22 + rng() * 44
+          });
+        } else if (kind === "band") {
+          fields.push({
+            kind: "rect",
+            x: w * (-0.16 + rng() * 0.34),
+            y: h * (0.1 + rng() * 0.62),
+            w: w * (0.86 + rng() * 0.38),
+            h: h * (0.12 + rng() * 0.16),
+            r: rng() > 0.6 ? 42 : 6,
+            colorIndex,
+            opacity: strategy === "FIELD" ? 0.56 + rng() * 0.26 : 0.32 + rng() * 0.22,
+            rot: -18 + rng() * 36
+          });
+        } else {
+          fields.push({
+            kind,
+            cx: w * (-0.12 + rng() * 1.24),
+            cy: h * (-0.12 + rng() * 1.24),
+            rx: w * (0.2 + rng() * 0.26),
+            ry: h * (0.16 + rng() * 0.3),
+            colorIndex,
+            opacity: strategy === "FIELD" ? 0.5 + rng() * 0.28 : 0.28 + rng() * 0.28,
+            rot: -24 + rng() * 48
+          });
+        }
+      }
+      return fields.map(field => fieldShape(field, colors)).join("");
+    }
+
+    function makeLineLayer(w, h, colors, rng, tension, strategy, item, anchor) {
+      const count = strategy === "FIELD" && tension > 70 && rng() > 0.62 ? 2 : 1;
+      const lines = [];
+      for (let i = 0; i < count; i++) {
+        const y = anchor
+          ? clamp(anchor.y + (anchor.y > h * 0.5 ? -1 : 1) * h * (0.16 + rng() * 0.12), h * 0.08, h * 0.92)
+          : h * (0.14 + rng() * 0.72);
+        const bend = h * (0.2 + rng() * 0.34) * (rng() > 0.5 ? 1 : -1);
+        let d = `M${w * -0.16},${y} C${w * 0.18},${y + bend} ${w * 0.68},${y - bend} ${w * 1.16},${y + bend * 0.22}`;
+        if (item?.symbol === "heartbeat") {
+          d = `M${w * -0.14},${y} H${w * 0.18} L${w * 0.26},${y - h * 0.18} L${w * 0.34},${y + h * 0.16} L${w * 0.45},${y - h * 0.2} L${w * 0.56},${y} H${w * 1.14}`;
+        } else if (item?.symbol === "cycle") {
+          const cx = anchor ? anchor.x + (anchor.x > w * 0.5 ? -1 : 1) * w * 0.06 : w * (0.42 + rng() * 0.18);
+          const cy = anchor ? anchor.y + (anchor.y > h * 0.5 ? -1 : 1) * h * 0.06 : h * (0.42 + rng() * 0.18);
+          const rx = w * (0.26 + rng() * 0.1);
+          const ry = h * (0.16 + rng() * 0.1);
+          d = `M${cx - rx},${cy} C${cx - rx * 0.82},${cy - ry * 1.1} ${cx + rx * 0.82},${cy - ry * 1.08} ${cx + rx},${cy} C${cx + rx * 0.78},${cy + ry * 1.06} ${cx - rx * 0.76},${cy + ry * 1.02} ${cx - rx},${cy} Z`;
+        } else if (item?.symbol === "chart") {
+          d = `M${w * -0.08},${h * 0.72} C${w * 0.2},${h * 0.28} ${w * 0.34},${h * 0.66} ${w * 0.5},${h * 0.42} S${w * 0.78},${h * 0.08} ${w * 1.08},${h * 0.32}`;
+        } else if (anchor?.system === "edge") {
+          const side = anchor.x > w * 0.5 ? -1 : 1;
+          d = `M${side > 0 ? w * -0.12 : w * 1.12},${anchor.y - h * 0.2} C${anchor.x - side * w * 0.2},${anchor.y - h * 0.04} ${anchor.x + side * w * 0.14},${anchor.y + h * 0.14} ${side > 0 ? w * 1.12 : w * -0.12},${anchor.y + h * 0.02}`;
+        }
+        lines.push(linePath(
+          d,
+          colors[strokeColorIndex(colors, rng)],
+          10 + tension * 0.13,
+          strategy === "MASS" ? 0.24 + rng() * 0.16 : 0.3 + rng() * 0.18
+        ));
+      }
+      return lines.join("");
+    }
+
+    function makeScatterLayer(w, h, colors, rng, anchor) {
+      const count = anchor.system === "rhythm" ? 3 : 2;
+      const bg = colors[0];
+      const tones = motifColors(colors, rng);
+      const unitKind = pick(["capsule", "disk", "triangle"], rng);
+      const leftSide = anchor.x > w * 0.5;
+      let startX = anchor.x + (leftSide ? -1 : 1) * w * 0.18;
+      let startY = anchor.y + (anchor.y > h * 0.5 ? -1 : 1) * h * 0.18;
+      let dx = w * (0.1 + rng() * 0.05) * (leftSide ? -1 : 1);
+      let dy = h * (0.05 + rng() * 0.05) * (anchor.y > h * 0.5 ? -1 : 1);
+      if (anchor.system === "opposition") {
+        startX = leftSide ? w * 0.18 : w * 0.72;
+        startY = anchor.y > h * 0.5 ? h * 0.18 : h * 0.72;
+        dx = w * 0.12 * (leftSide ? 1 : -1);
+        dy = h * 0.04;
+      } else if (anchor.system === "rhythm") {
+        startX = anchor.x + (leftSide ? -1 : 1) * w * 0.22;
+        startY = anchor.y + (anchor.y > h * 0.5 ? -1 : 1) * h * 0.12;
+        dx = w * 0.1 * (leftSide ? -1 : 1);
+        dy = h * 0.09 * (anchor.y > h * 0.5 ? -1 : 1);
+      } else if (anchor.system === "overlap") {
+        startX = anchor.x + (leftSide ? -1 : 1) * w * 0.08;
+        startY = anchor.y + (anchor.y > h * 0.5 ? -1 : 1) * h * 0.08;
+        dx = w * 0.08 * (leftSide ? -1 : 1);
+        dy = h * 0.05 * (anchor.y > h * 0.5 ? -1 : 1);
+      }
+      const shapes = [];
+      for (let i = 0; i < count; i++) {
+        const t = count > 1 ? i / (count - 1) : 0;
+        const x = startX + dx * i + Math.sin(t * Math.PI) * w * 0.035 * (leftSide ? -1 : 1);
+        const y = startY + dy * i + Math.sin(t * Math.PI * 1.4) * h * 0.025;
+        const scale = anchor.system === "overlap" ? 0.5 - i * 0.04 : 0.46 + i * 0.06;
+        const fill = [tones.support, tones.accent, tones.dark][i % 3];
+        shapes.push(motifPart(x, y, scale, anchor.r * 0.38 + (-18 + rng() * 24), motifPrimitive(unitKind, fill, bg), 0.72));
+      }
+      return shapes.join("");
+    }
+
+    function compositionTemplateBank() {
+      return [
+        "badge-center", "badge-offset", "badge-cross", "badge-diamond", "badge-window",
+        "orbit-wide", "orbit-tilt", "orbit-half", "orbit-node", "orbit-halo",
+        "grid-nine-break", "grid-checker-break", "grid-diamond", "grid-stair", "grid-cluster",
+        "diagonal-band", "diagonal-cross", "diagonal-zigzag", "diagonal-split", "diagonal-rake",
+        "crop-left", "crop-right", "crop-bottom", "crop-corner", "crop-giant",
+        "density-dot-field", "density-wave-field", "density-grid-field", "density-line-field", "density-checker-field",
+        "frame-box", "frame-double", "frame-corner", "frame-window", "frame-inset",
+        "accent-circle", "accent-triangle", "accent-block", "accent-ring", "accent-signal",
+        "radial-arc", "radial-burst", "radial-fan", "radial-clock", "radial-pinwheel",
+        "mirror-vertical", "mirror-horizontal", "mirror-quad", "mirror-diagonal",
+        "path-spring", "path-wave", "path-stair", "path-loop",
+        "field-constellation", "field-stripe", "field-mosaic", "field-layer",
+        "suspend-top", "suspend-side", "suspend-pin", "suspend-weight", "suspend-rail",
+        "vessel-pocket", "vessel-stack", "vessel-bowl", "vessel-cradle", "vessel-shelf",
+        "network-triangle", "network-map", "network-pins", "network-mesh", "network-route",
+        "ribbon-vertical", "ribbon-cross", "ribbon-spiral", "ribbon-ladder", "ribbon-sash",
+        "array-pills", "array-dots-focus", "array-pearl-arc", "array-falling", "array-corners",
+        "stem-vase", "stem-field", "stem-orbit", "stem-curtain",
+        "portal-screen", "portal-folds", "portal-split", "portal-stage",
+        "measure-ruler", "measure-meter", "measure-corners", "measure-index",
+        "curtain-scallop", "curtain-panels", "curtain-wave", "curtain-slit",
+        "weave-pills", "weave-bars", "weave-cables", "weave-nest",
+        "pile-shards", "pile-tabs", "pile-soft", "pile-column"
+      ];
+    }
+
+    function mixedCompositionModes(seed) {
+      return selectGrammarPlans(seed, 9);
+    }
+
+    function subjectTransform(plan, body, opacity = 1) {
+      const transform = `translate(${plan.x} ${plan.y}) rotate(${plan.r}) scale(${plan.s})`;
+      if (needsGroupTransform(body)) return groupTransform(transform, body, opacity);
+      return applyPathAttributes(body, {
+        transform,
+        opacity
+      });
+    }
+
+    function renderSubject(item, colors, bg, rng) {
+      return itemKind(item) === "line" ? renderLineSymbol(item, colors, bg, rng) : renderPrimaryAreaSymbol(item, colors, bg, rng);
+    }
+
+    function customShapeStats(item) {
+      const inner = String(item?.inner || "");
+      const dText = [...inner.matchAll(/\sd=(["'])([\s\S]*?)\1/gi)].map(match => match[2]).join(" ");
+      const commandText = dText || inner;
+      return {
+        nodes: (inner.match(/<path\b|<polygon\b|<polyline\b/gi) || []).length,
+        curves: (commandText.match(/[CQSA]/gi) || []).length,
+        lines: (commandText.match(/[LHV]/gi) || []).length,
+        closes: (commandText.match(/Z/gi) || []).length
+      };
+    }
+
+    function foundationProfile(item) {
+      if (itemKind(item) === "line") {
+        return { mood: "linear", supports: ["capsule", "tile", "ring"], cuts: ["capsule", "disk"], mark: "dots", curve: "orthogonal" };
+      }
+      if (!item || !item.custom) {
+        if (item?.symbol === "basicTriangle") return { mood: "angular", supports: ["triangle", "tile", "capsule"], cuts: ["triangle", "capsule"], mark: "checker", curve: "zigzag" };
+        if (item?.symbol === "basicRect") return { mood: "angular", supports: ["tile", "block", "capsule"], cuts: ["tile", "disk"], mark: "checker", curve: "orthogonal" };
+        return { mood: "soft", supports: ["disk", "pebble", "ring", "capsule"], cuts: ["disk", "capsule"], mark: "dots", curve: "loop" };
+      }
+      const stats = customShapeStats(item);
+      const dense = stats.nodes >= 4 || stats.closes >= 4;
+      const angular = stats.lines > stats.curves * 1.25 && stats.lines > 2;
+      if (dense && angular) return { mood: "dense-angular", supports: ["tile", "block", "capsule"], cuts: ["tile", "triangle", "disk"], mark: "checker", curve: "orthogonal" };
+      if (angular) return { mood: "angular", supports: ["triangle", "tile", "capsule"], cuts: ["triangle", "capsule"], mark: "checker", curve: "zigzag" };
+      if (dense) return { mood: "dense-soft", supports: ["ring", "pebble", "capsule"], cuts: ["disk", "capsule"], mark: "dots", curve: "loop" };
+      return { mood: "soft", supports: ["disk", "pebble", "ring", "capsule"], cuts: ["disk", "capsule"], mark: "dots", curve: "loop" };
+    }
+
+    function foundationPrimitiveForItem(item, fill, bg, rng, role = "support") {
+      const profile = foundationProfile(item);
+      const pool = role === "cut" ? profile.cuts : profile.supports;
+      return motifPrimitive(pick(pool.length ? pool : ["disk"], rng), fill, bg);
+    }
+
+    function keywordShapeForItem(item, fill, bg, rng) {
+      if (!item) return "";
+      if (itemKind(item) === "line") return renderLineSymbol(item, [bg, fill, fill, fill, fill, fill], bg, rng);
+      if (item.custom) return customSvgMarkup(item, fill);
+      const profile = symbolProfile(item?.symbol);
+      const kind = pick(profile.primary.length ? profile.primary : ["pebble"], rng);
+      return motifPrimitive(kind, fill, bg);
+    }
+
+    function secondaryRoles(roles) {
+      return {
+        ...roles,
+        main: roles.support,
+        support: roles.quiet,
+        accent: roles.accent
+      };
+    }
+
+    function companionItemsFor(main, items = []) {
+      return items.filter(item => item && item.id !== main?.id && itemKind(item) === "area");
+    }
+
+    function pickKeywordCompanion(main, items = [], rng = Math.random) {
+      const companions = companionItemsFor(main, items);
+      if (companions.length) return pick(companions, rng);
+      return itemKind(main) === "area" ? main : null;
+    }
+
+    function renderCompanionSubject(main, companion, colors, bg, rng, compact = true, roles = null) {
+      const item = companion || main;
+      if (!item) return "";
+      if (itemKind(item) === "line") return renderLineSymbol(item, colors, bg, rng);
+      return renderBooleanAreaSubject(item, secondaryRoles(roles || compositionRoles(colors, rng)), bg, rng, compact, {
+        support: false,
+        cut: false,
+        accent: false
+      });
+    }
+
+    function curveStyleForItem(item, fallback = "diagonal") {
+      const profile = foundationProfile(item);
+      if (profile.curve === "zigzag") return fallback === "loop" ? "zigzag" : "orthogonal";
+      if (profile.curve === "orthogonal") return "orthogonal";
+      if (profile.curve === "loop") return fallback === "orthogonal" ? "loop" : fallback;
+      return fallback;
+    }
+
+    function compositionRoles(colors, rng) {
+      const ranked = structuralColorIndexes(colors, rng, 0.08);
+      const pool = ranked.length ? ranked : colors.map((_, index) => index).filter(index => index !== 0);
+      const mainIndex = pick(pool.length ? pool : [0], rng);
+      const supportPool = pool.filter(index => index !== mainIndex);
+      const supportIndex = supportPool.length ? pick(supportPool, rng) : mainIndex;
+      const accentPool = pool.filter(index => index !== mainIndex && index !== supportIndex);
+      const accentIndex = accentPool.length ? pick(accentPool, rng) : supportIndex;
+      return {
+        bg: colors[0],
+        main: colorAt(colors, mainIndex),
+        support: colorAt(colors, supportIndex),
+        accent: colorAt(colors, accentIndex),
+        dark: colorAt(colors, pool[0] ?? mainIndex),
+        quiet: colorAt(colors, pool[pool.length - 1] ?? supportIndex)
+      };
+    }
+
+    function subjectBooleanSettings(compact, options = {}) {
+      return {
+        support: options.support ?? !compact,
+        cut: options.cut ?? (!compact || false),
+        accent: options.accent ?? (!compact && true)
+      };
+    }
+
+    function renderBooleanAreaSubject(item, roles, bg, rng, compact = false, options = {}) {
+      const settings = subjectBooleanSettings(compact, options);
+      if (item && item.custom) {
+        const rot = pick([-18, -8, 8, 16], rng);
+        const parts = [];
+        const supportTone = opacityTone(roles.support, bg, compact ? 0.58 : 0.64);
+        const accentTone = opacityTone(roles.accent, bg, compact ? 0.76 : 0.84);
+        if (settings.support) parts.push(motifPart(32, 26, compact ? 0.7 : 0.9, rot - 8, keywordShapeForItem(item, supportTone, bg, rng), 1));
+        parts.push(motifPart(0, 0, 1, rot, customSvgMarkup(item, roles.main), 1));
+        if (settings.cut) parts.push(motifPart(36, -24, compact ? 0.28 : 0.38, rot + 20, keywordShapeForItem(item, bg, bg, rng), 1));
+        if (settings.accent) parts.push(motifPart(-46, 46, compact ? 0.18 : 0.25, rot - 22, keywordShapeForItem(item, accentTone, bg, rng), 1));
+        return parts.join("");
+      }
+      const profile = symbolProfile(item?.symbol);
+      const primary = pick(profile.primary.length ? profile.primary : ["pebble"], rng);
+      const support = pick(profile.support.length ? profile.support : profile.primary, rng);
+      const cut = pick(profile.cut.length ? profile.cut : profile.primary, rng);
+      const dir = rng() > 0.5 ? 1 : -1;
+      const rot = pick([-24, -12, -6, 8, 16, 24], rng) + (rng() - 0.5) * 5;
+      const parts = [];
+      const supportTone = opacityTone(roles.support, bg, compact ? 0.6 : 0.66);
+      const accentTone = opacityTone(roles.accent, bg, compact ? 0.78 : 0.86);
+      if (settings.support) parts.push(motifPart(dir * 26, 24, compact ? 0.64 : 0.82, rot - dir * 10, motifPrimitive(support, supportTone, bg), 1));
+      parts.push(motifPart(0, 0, 1, rot, motifPrimitive(primary, roles.main, bg), 1));
+      if (settings.cut) parts.push(motifPart(dir * (34 + rng() * 14), -18 + rng() * 18, compact ? 0.3 : 0.42, rot + dir * 26, motifPrimitive(cut, bg, bg), 1));
+      if (settings.accent) {
+        const accentKind = pick(["capsule", "disk", "tile"], rng);
+        parts.push(motifPart(-dir * (44 + rng() * 14), 38 + rng() * 12, compact ? 0.2 : 0.28, rot - dir * 34, motifPrimitive(accentKind, accentTone, bg), 1));
+      }
+      return parts.join("");
+    }
+
+    function renderComposedSubject(item, colors, bg, rng, compact = false, options = {}, roles = null) {
+      if (itemKind(item) === "line") return renderLineSymbol(item, colors, bg, rng);
+      return renderBooleanAreaSubject(item, roles || compositionRoles(colors, rng), bg, rng, compact, options);
+    }
+
+    function dotCluster(x, y, cols, rows, step, radius, fill, opacity, rot = 0) {
+      const dots = [];
+      const ox = -((cols - 1) * step) / 2;
+      const oy = -((rows - 1) * step) / 2;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          if ((row + col) % 5 === 4) continue;
+          dots.push(filled(circlePath(ox + col * step, oy + row * step, radius), fill, 1));
+        }
+      }
+      return withTransformXY(x, y, 1, 1, rot, dots.join(""), opacity);
+    }
+
+    function checkerCluster(x, y, cols, rows, size, gap, fill, opacity, rot = 0) {
+      const blocks = [];
+      const ox = -((cols * size + (cols - 1) * gap) / 2);
+      const oy = -((rows * size + (rows - 1) * gap) / 2);
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          if ((row + col) % 2 === 0) {
+            blocks.push(filled(roundedRectPath(ox + col * (size + gap), oy + row * (size + gap), size, size, 2), fill, 1));
+          }
+        }
+      }
+      return withTransformXY(x, y, 1, 1, rot, blocks.join(""), opacity);
+    }
+
+    function springMark(x, y, fill, opacity, rot = 0) {
+      const turns = 2.45;
+      const steps = 34;
+      let d = "";
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const a = t * turns * Math.PI * 2;
+        const r = 10 + t * 46;
+        const xx = Math.cos(a) * r;
+        const yy = Math.sin(a) * r * 0.72;
+        d += `${i ? " L" : "M"}${stripNumber(xx, 0)},${stripNumber(yy, 0)}`;
+      }
+      return withTransformXY(x, y, 1, 1, rot, linePath(d, fill, 9, opacity), 1);
+    }
+
+    function waveCluster(x, y, fill, opacity, rot = 0) {
+      const lines = [];
+      for (let i = 0; i < 3; i += 1) {
+        const yy = (i - 1) * 23;
+        const d = `M-58,${yy} C-34,${yy - 20} -18,${yy + 20} 4,${yy} C28,${yy - 20} 36,${yy + 18} 62,${yy - 2}`;
+        lines.push(linePath(d, fill, 7, 1));
+      }
+      return withTransformXY(x, y, 1, 1, rot, lines.join(""), opacity);
+    }
+
+    function miniGridMark(x, y, fill, opacity, rot = 0) {
+      const paths = [];
+      const size = 82;
+      const step = size / 3;
+      for (let i = 0; i <= 3; i += 1) {
+        const p = -size / 2 + i * step;
+        paths.push(linePath(`M${p},${-size / 2} V${size / 2}`, fill, 5, 1));
+        paths.push(linePath(`M${-size / 2},${p} H${size / 2}`, fill, 5, 1));
+      }
+      return withTransformXY(x, y, 1, 1, rot, paths.join(""), opacity);
+    }
+
+    function orbitalDashMark(x, y, fill, opacity, rot = 0) {
+      const parts = [];
+      for (let i = 0; i < 5; i += 1) {
+        const angle = -140 + i * 58;
+        const rad = angle * Math.PI / 180;
+        const cx = Math.cos(rad) * 42;
+        const cy = Math.sin(rad) * 28;
+        parts.push(motifPart(cx, cy, 0.28, angle + 90, motifPrimitive(i % 2 ? "capsule" : "disk", fill, "transparent"), 1));
+      }
+      return withTransformXY(x, y, 1, 1, rot, parts.join(""), opacity);
+    }
+
+    function structureMarks(w, h, roles, rng, zone = "corner", item = null) {
+      const profile = foundationProfile(item);
+      const position = zone === "edge"
+        ? pick([
+            [w * 0.18, h * 0.2, -12],
+            [w * 0.84, h * 0.28, 10],
+            [w * 0.78, h * 0.78, -8],
+            [w * 0.2, h * 0.82, 14]
+          ], rng)
+        : pick([
+            [w * 0.15, h * 0.16, 0],
+            [w * 0.82, h * 0.18, 0],
+            [w * 0.82, h * 0.82, 0],
+            [w * 0.16, h * 0.82, 0]
+          ], rng);
+      const softMarks = ["spring", "wave", "grid", "dots", "orbital"];
+      const angularMarks = ["grid", "checker", "wave", "spring"];
+      const linearMarks = ["wave", "spring", "grid", "orbital"];
+      const markPool = itemKind(item) === "line"
+        ? linearMarks
+        : profile.mark === "checker"
+          ? angularMarks
+          : softMarks;
+      const mark = pick(markPool, rng);
+      if (mark === "dots") return dotCluster(position[0], position[1], 3 + Math.floor(rng() * 2), 3, 25 + rng() * 5, 4.8 + rng() * 1.6, roles.quiet, 0.42 + rng() * 0.14, position[2]);
+      if (mark === "checker") return checkerCluster(position[0], position[1], 3 + Math.floor(rng() * 2), 3 + Math.floor(rng() * 2), 18 + rng() * 4, 5, roles.dark, 0.24 + rng() * 0.14, position[2]);
+      if (mark === "wave") return waveCluster(position[0], position[1], roles.accent, 0.42 + rng() * 0.16, position[2] + (rng() - 0.5) * 16);
+      if (mark === "grid") return miniGridMark(position[0], position[1], roles.quiet, 0.28 + rng() * 0.18, position[2] + pick([-18, -8, 8, 18], rng));
+      if (mark === "orbital") return orbitalDashMark(position[0], position[1], roles.quiet, 0.34 + rng() * 0.18, position[2] + pick([-22, 12, 28], rng));
+      return springMark(position[0], position[1], roles.accent, 0.38 + rng() * 0.16, position[2] + pick([-24, -10, 14, 26], rng));
+    }
+
+    function structureCurve(w, h, roles, rng, style = "diagonal") {
+      const width = 12 + rng() * 8;
+      const opacity = 1;
+      const stroke = opacityTone(roles.accent, roles.bg, 0.82);
+      if (style === "zigzag") {
+        const y = h * (0.26 + rng() * 0.42);
+        const step = w * 0.14;
+        const start = w * -0.08;
+        const amp = h * (0.08 + rng() * 0.06);
+        let d = `M${start},${y}`;
+        for (let i = 1; i <= 8; i += 1) {
+          const x = start + step * i;
+          const yy = y + (i % 2 ? -amp : amp);
+          d += ` L${x},${yy}`;
+        }
+        return linePath(d, stroke, width, opacity);
+      }
+      if (style === "loop") {
+        const cx = w * (0.36 + rng() * 0.24);
+        const cy = h * (0.34 + rng() * 0.28);
+        return linePath(`M${w * -0.08},${cy} C${w * 0.18},${cy - h * 0.32} ${w * 0.42},${cy + h * 0.32} ${cx},${cy} C${w * 0.68},${cy - h * 0.28} ${w * 0.72},${cy + h * 0.28} ${w * 1.08},${cy - h * 0.08}`, stroke, width, opacity);
+      }
+      if (style === "orthogonal") {
+        const y = h * (0.28 + rng() * 0.44);
+        const mid = w * (0.36 + rng() * 0.24);
+        return linePath(`M${w * -0.08},${y} H${mid} C${mid + w * 0.08},${y} ${mid + w * 0.02},${y + h * 0.16} ${mid + w * 0.12},${y + h * 0.16} H${w * 1.08}`, stroke, width, opacity);
+      }
+      return linePath(`M${w * -0.1},${h * (0.72 + rng() * 0.12)} C${w * 0.2},${h * (0.3 + rng() * 0.16)} ${w * 0.62},${h * (0.86 - rng() * 0.18)} ${w * 1.1},${h * (0.26 + rng() * 0.16)}`, stroke, width, opacity);
+    }
+
+    function layoutAccessoryPlan(mode, rng, item, variant = "") {
+      const profile = foundationProfile(item);
+      const angular = profile.mood.includes("angular") || profile.curve === "zigzag";
+      if (mode === "skeleton") {
+        const axisStrong = ["diagonal", "counter"].includes(variant);
+        return {
+          matchedBand: rng() > (axisStrong ? 0.38 : 0.58),
+          bandCut: rng() > 0.58,
+          marks: rng() > (axisStrong ? 0.56 : 0.7),
+          curve: rng() > (axisStrong ? 0.5 : 0.72),
+          line: rng() > 0.78,
+          companion: rng() > 0.56,
+          subject: {
+            support: rng() > 0.34,
+            cut: rng() > 0.54,
+            accent: rng() > 0.68
+          }
+        };
+      }
+      if (mode === "rhythm") {
+        return {
+          backing: rng() > 0.42,
+          marks: rng() > 0.68,
+          curve: rng() > (angular ? 0.5 : 0.36),
+          companion: rng() > 0.18,
+          subject: {
+            support: rng() > 0.48,
+            cut: rng() > 0.74,
+            accent: rng() > 0.78
+          },
+          repeat: {
+            support: false,
+            cut: false,
+            accent: rng() > 0.86
+          }
+        };
+      }
+      return {
+        support: rng() > 0.28,
+        cut: rng() > 0.62,
+        marks: rng() > 0.58,
+        curve: rng() > 0.64,
+        companion: rng() > 0.52,
+        subject: {
+          support: rng() > 0.52,
+          cut: rng() > 0.7,
+          accent: rng() > 0.82
+        }
+      };
+    }
+
+    function renderSkeletonComposition(main, lineItem, colors, bg, rng, w, h, u, supportItems = [], roles = compositionRoles(colors, rng), companionSeed = null) {
+      const axis = pick([
+        { name: "diagonal", rot: -18, main: [w * 0.34, h * 0.64], band: [w * -0.12, h * 0.52, w * 1.24, h * 0.14, 8, -18] },
+        { name: "counter", rot: 18, main: [w * 0.66, h * 0.38], band: [w * -0.1, h * 0.34, w * 1.22, h * 0.13, 8, 18] },
+        { name: "vertical", rot: 0, main: [w * 0.62, h * 0.58], band: [w * 0.18, h * -0.08, w * 0.18, h * 1.18, 12, 0] },
+        { name: "horizontal", rot: 0, main: [w * 0.42, h * 0.42], band: [w * -0.08, h * 0.66, w * 1.16, h * 0.16, 14, 0] }
+      ], rng);
+      const plan = {
+        x: axis.main[0] + (rng() - 0.5) * w * 0.08,
+        y: axis.main[1] + (rng() - 0.5) * h * 0.08,
+        s: (itemKind(main) === "line" ? 1.16 : 1.62 + rng() * 0.26) * u,
+        r: axis.rot + (rng() - 0.5) * 10,
+        system: "skeleton"
+      };
+      const band = axis.band;
+      const accessory = layoutAccessoryPlan("skeleton", rng, main, axis.name);
+      const elements = [];
+      if (itemKind(main) === "area") {
+        const horizontal = axis.name !== "vertical";
+        if (accessory.matchedBand) {
+          elements.push(withTransformXY(
+            band[0] + band[2] / 2,
+            band[1] + band[3] / 2,
+            (horizontal ? 2.08 : 0.82) * u,
+            (horizontal ? 0.62 : 2.25) * u,
+            band[5],
+            keywordShapeForItem(main, roles.support, bg, rng),
+            0.3 + rng() * 0.12
+          ));
+        } else {
+          elements.push(fieldShape({ kind: "rect", x: band[0], y: band[1], w: band[2], h: band[3], r: band[4], colorIndex: fillColorIndex(colors, rng), opacity: 0.36 + rng() * 0.18, rot: band[5] }, colors));
+        }
+        if (accessory.bandCut) {
+          elements.push(withTransformXY(
+            band[0] + band[2] * (axis.name === "vertical" ? 0.58 : 0.66),
+            band[1] + band[3] * (axis.name === "vertical" ? 0.62 : 0.5),
+            0.34 * u,
+            0.34 * u,
+            band[5] + 20,
+            keywordShapeForItem(main, bg, bg, rng),
+            1
+          ));
+        }
+      } else {
+        elements.push(fieldShape({ kind: "rect", x: band[0], y: band[1], w: band[2], h: band[3], r: band[4], colorIndex: fillColorIndex(colors, rng), opacity: 0.42 + rng() * 0.18, rot: band[5] }, colors));
+      }
+      if (accessory.marks) elements.push(structureMarks(w, h, roles, rng, "corner", main));
+      if (accessory.curve) elements.push(structureCurve(w, h, roles, rng, curveStyleForItem(main, axis.name === "horizontal" ? "orthogonal" : "diagonal")));
+      if (accessory.companion && itemKind(main) === "area") {
+        const companion = companionSeed || pickKeywordCompanion(main, supportItems, rng);
+        const side = plan.x > w * 0.5 ? -1 : 1;
+        const ySide = plan.y > h * 0.5 ? -1 : 1;
+        elements.push(subjectTransform({
+          x: plan.x + side * w * (0.22 + rng() * 0.06),
+          y: plan.y + ySide * h * (0.14 + rng() * 0.08),
+          s: (companion ? 0.68 : 0.58) * u,
+          r: plan.r - side * (18 + rng() * 18)
+        }, renderCompanionSubject(main, companion, colors, bg, rng, true, roles), 0.52 + rng() * 0.14));
+      }
+      elements.push(subjectTransform(plan, renderComposedSubject(main, colors, bg, rng, false, accessory.subject, roles), 1));
+      if (lineItem && itemKind(main) === "area" && accessory.line) {
+        elements.push(withTransform(w * (plan.x > w * 0.5 ? 0.22 : 0.78), h * (plan.y > h * 0.5 ? 0.28 : 0.72), 0.58 * u, -18 + rng() * 36, renderLineSymbol(lineItem, colors, bg, rng)));
+      }
+      return elements.join("");
+    }
+
+    function renderRhythmComposition(main, lineItem, colors, bg, rng, w, h, u, supportItems = [], roles = compositionRoles(colors, rng), companionSeed = null) {
+      const diagonal = rng() > 0.38;
+      const dir = rng() > 0.5 ? 1 : -1;
+      const start = diagonal
+        ? { x: w * (dir > 0 ? 0.2 : 0.8), y: h * 0.72 }
+        : { x: w * 0.2, y: h * (rng() > 0.5 ? 0.34 : 0.66) };
+      const dx = diagonal ? dir * w * 0.23 : w * 0.25;
+      const dy = diagonal ? -h * 0.18 : (rng() - 0.5) * h * 0.08;
+      const baseRot = diagonal ? -dir * 18 : pick([-8, 0, 8], rng);
+      const accessory = layoutAccessoryPlan("rhythm", rng, main, diagonal ? "diagonal" : "horizontal");
+      const elements = [];
+      const sweepY = start.y + dy * 0.9;
+      if (itemKind(main) === "area" && accessory.backing) {
+        elements.push(withTransformXY(
+          start.x + dx * 1.38,
+          start.y + dy * 1.28,
+          1.52 * u,
+          0.92 * u,
+          baseRot + 12 * dir,
+          keywordShapeForItem(main, roles.support, bg, rng),
+          0.22 + rng() * 0.12
+        ));
+      }
+      if (accessory.curve) elements.push(structureCurve(w, h, roles, rng, curveStyleForItem(main, "loop")));
+      for (let i = 0; i < 3; i++) {
+        const wave = Math.sin((i / 2) * Math.PI) * h * 0.045;
+        const companion = i > 0 && accessory.companion
+          ? (companionSeed || pickKeywordCompanion(main, supportItems, rng))
+          : null;
+        const repeatScale = i > 0
+          ? [1.36, 0.9, 0.66][i]
+          : [1.36, 1.02, 0.74][i];
+        const plan = {
+          x: start.x + dx * i,
+          y: start.y + dy * i + wave,
+          s: (itemKind(main) === "line" ? 0.86 : repeatScale) * u,
+          r: baseRot + i * (diagonal ? dir * 7 : 5) + (rng() - 0.5) * 6
+        };
+        const body = i === 0
+          ? renderComposedSubject(main, colors, bg, rng, false, accessory.subject, roles)
+          : renderCompanionSubject(main, companion, colors, bg, rng, true, roles);
+        elements.push(subjectTransform(plan, body, [0.98, 0.78, 0.58][i]));
+      }
+      if (accessory.marks) elements.push(structureMarks(w, h, roles, rng, "edge", main));
+      return elements.join("");
+    }
+
+    function renderFieldComposition(main, lineItem, colors, bg, rng, w, h, u, supportItems = [], roles = compositionRoles(colors, rng), companionSeed = null) {
+      const edgePlans = [
+        { x: w * -0.02, y: h * 0.54, s: 3.38 * u, r: -12, system: "edge" },
+        { x: w * 1.02, y: h * 0.34, s: 3.18 * u, r: 18, system: "edge" },
+        { x: w * 0.52, y: h * 1.02, s: 3.78 * u, r: 4, system: "edge" },
+        { x: w * 0.18, y: h * -0.02, s: 3.06 * u, r: -24, system: "edge" }
+      ];
+      const plan = pick(edgePlans, rng);
+      const side = plan.x > w * 0.5 ? -1 : 1;
+      const vertical = plan.y > h * 0.5 ? -1 : 1;
+      const accessory = layoutAccessoryPlan("field", rng, main, plan.system);
+      const elements = [];
+      if (itemKind(main) === "area") {
+        if (accessory.support) {
+          elements.push(subjectTransform({
+            x: plan.x + side * w * (0.16 + rng() * 0.08),
+            y: plan.y + vertical * h * (0.12 + rng() * 0.08),
+            s: plan.s * (0.64 + rng() * 0.12),
+            r: plan.r + side * (10 + rng() * 12)
+          }, keywordShapeForItem(main, roles.support, bg, rng), 0.26 + rng() * 0.14));
+        }
+        if (accessory.cut) {
+          elements.push(subjectTransform({
+            x: plan.x - side * w * (0.04 + rng() * 0.04),
+            y: plan.y - vertical * h * (0.03 + rng() * 0.04),
+            s: plan.s * 0.24,
+            r: plan.r - side * 18
+          }, keywordShapeForItem(main, bg, bg, rng), 1));
+        }
+      } else {
+        const field = supportFieldFromAnchor(w, h, colors, rng, "MASS", plan);
+        field.opacity = 0.34 + rng() * 0.22;
+        elements.push(fieldShape(field, colors));
+      }
+      if (accessory.marks) elements.push(structureMarks(w, h, roles, rng, "edge", main));
+      if (accessory.curve) elements.push(structureCurve(w, h, roles, rng, curveStyleForItem(main, "orthogonal")));
+      if (accessory.companion && itemKind(main) === "area") {
+        const companion = companionSeed || pickKeywordCompanion(main, supportItems, rng);
+        elements.push(subjectTransform({
+          x: plan.x > w * 0.5 ? w * (0.2 + rng() * 0.12) : w * (0.78 - rng() * 0.1),
+          y: plan.y > h * 0.5 ? h * (0.2 + rng() * 0.12) : h * (0.78 - rng() * 0.1),
+          s: (companion ? 0.72 : 0.62) * u,
+          r: -plan.r * 0.42 + pick([-16, 12, 24], rng)
+        }, renderCompanionSubject(main, companion, colors, bg, rng, true, roles), 0.48 + rng() * 0.14));
+      }
+      elements.push(subjectTransform({
+        x: plan.x,
+        y: plan.y,
+        s: itemKind(main) === "line" ? 2.3 * u : plan.s,
+        r: plan.r + (rng() - 0.5) * 8
+      }, renderComposedSubject(main, colors, bg, rng, false, accessory.subject, roles), 1));
+      return elements.join("");
+    }
+
+    function templateParts(templateId) {
+      const parts = String(templateId || "field-layer").split("-");
+      return {
+        family: parts[0] || "field",
+        variant: parts.slice(1).join("-") || "layer"
+      };
+    }
+
+    function roleList(roles) {
+      return [roles.main, roles.support, roles.accent, roles.dark, roles.quiet].filter(Boolean);
+    }
+
+    function roleColor(roles, index) {
+      const colors = roleList(roles);
+      return colors[((index % colors.length) + colors.length) % colors.length];
+    }
+
+    function mixHex(a, b, amount = 0.5) {
+      const ca = hexToRgb(a);
+      const cb = hexToRgb(b);
+      if (!ca || !cb) return cb ? b : a;
+      const t = clamp(amount, 0, 1);
+      return rgbToHex(
+        ca.r + (cb.r - ca.r) * t,
+        ca.g + (cb.g - ca.g) * t,
+        ca.b + (cb.b - ca.b) * t
+      );
+    }
+
+    function opacityTone(fill, bg, opacityEquivalent = 0.68) {
+      return mixHex(bg, fill, clamp(opacityEquivalent, 0.18, 1));
+    }
+
+    function solidRoleTone(roles, index, opacityEquivalent = 0.68) {
+      return opacityTone(roleColor(roles, index), roles.bg, opacityEquivalent);
+    }
+
+    function detailAlpha(value = 0.78) {
+      return stripNumber(clamp(value, 0.68, 0.92), 1);
+    }
+
+    function solidPanel(x, y, width, height, fill, opacity = 1, rot = 0, radius = 0) {
+      return withTransformXY(x, y, 1, 1, rot, filled(roundedRectPath(-width / 2, -height / 2, width, height, radius), fill), opacity);
+    }
+
+    function ellipsePanel(x, y, rx, ry, fill, opacity = 1, rot = 0) {
+      return withTransformXY(x, y, 1, 1, rot, filled(ellipsePath(0, 0, rx, ry), fill), opacity);
+    }
+
+    function blobPanel(x, y, rx, ry, fill, opacity = 1, rot = 0) {
+      return withTransformXY(x, y, 1, 1, rot, filled(blobPath(0, 0, rx, ry), fill), opacity);
+    }
+
+    function trianglePanel(x, y, size, fill, opacity = 1, rot = 0) {
+      return withTransformXY(x, y, 1, 1, rot, filled(starPath(3, size, size * 0.82), fill), opacity);
+    }
+
+    function sparklePanel(x, y, size, fill, opacity = 1, rot = 0) {
+      return withTransformXY(x, y, 1, 1, rot, filled(starPath(4, size, size * 0.36), fill), opacity);
+    }
+
+    function ringLine(cx, cy, rx, ry, stroke, width, opacity = 1, rot = 0) {
+      return withTransformXY(cx, cy, 1, 1, rot, linePath(ellipsePath(0, 0, rx, ry), stroke, width, opacity), 1);
+    }
+
+    function rectOutline(x, y, width, height, stroke, strokeWidth, opacity = 1, rot = 0, radius = 0) {
+      return withTransformXY(x, y, 1, 1, rot, linePath(roundedRectPath(-width / 2, -height / 2, width, height, radius), stroke, strokeWidth, opacity), 1);
+    }
+
+    function longLine(x1, y1, x2, y2, stroke, width, opacity = 1) {
+      return linePath(`M${x1},${y1} L${x2},${y2}`, stroke, width, opacity);
+    }
+
+    function zigzagLine(x, y, width, amp, turns, stroke, strokeWidth, opacity = 1, rot = 0) {
+      let d = `M${-width / 2},0`;
+      for (let i = 1; i <= turns; i += 1) {
+        const xx = -width / 2 + (width / turns) * i;
+        const yy = i % 2 ? -amp : amp;
+        d += ` L${stripNumber(xx, 0)},${stripNumber(yy, 0)}`;
+      }
+      return withTransformXY(x, y, 1, 1, rot, linePath(d, stroke, strokeWidth, opacity), 1);
+    }
+
+    function templateCompanions(main, items = [], rng = Math.random, count = 4) {
+      const companions = companionItemsFor(main, items);
+      const pool = companions.length
+        ? shuffle(companions, rng)
+        : itemKind(main) === "area"
+          ? [main]
+          : [];
+      return Array.from({ length: count }, (_, index) => pool[index % Math.max(pool.length, 1)]).filter(Boolean);
+    }
+
+    function subjectAt(item, colors, bg, rng, roles, x, y, s, r, options = {}, opacity = 1) {
+      return subjectTransform({ x, y, s, r }, renderComposedSubject(item, colors, bg, rng, false, options, roles), opacity);
+    }
+
+    function keywordSilhouetteAt(item, fill, bg, rng, x, y, s, r, opacity = 1) {
+      const tone = opacityTone(fill, bg, opacity);
+      return subjectTransform({ x, y, s, r }, keywordShapeForItem(item, tone, bg, rng), 1);
+    }
+
+    function companionAt(main, companions, colors, bg, rng, roles, index, x, y, s, r, opacity = 0.72) {
+      const companion = companions[index % Math.max(companions.length, 1)] || null;
+      const item = companion || main;
+      const resolvedOpacity = itemKind(item) === "line" ? detailAlpha(opacity) : 1;
+      return subjectTransform({ x, y, s, r }, renderCompanionSubject(main, companion, colors, bg, rng, true, roles), resolvedOpacity);
+    }
+
+    function subjectOptionsFor(templateId, rng) {
+      const { family, variant } = templateParts(templateId);
+      const dense = ["grid", "density", "field", "radial", "mirror"].includes(family);
+      const cropped = family === "crop" || variant.includes("giant");
+      return {
+        support: rng() > (cropped ? 0.34 : dense ? 0.52 : 0.46),
+        cut: rng() > (cropped ? 0.48 : dense ? 0.72 : 0.62),
+        accent: rng() > (dense ? 0.78 : 0.66)
+      };
+    }
+
+    function densityPatch(x, y, width, height, roles, rng, type = "dots", rot = 0, opacity = 1) {
+      const parts = [];
+      if (type === "dots") {
+        const cols = 4 + Math.floor(rng() * 4);
+        const rows = 3 + Math.floor(rng() * 4);
+        const stepX = width / Math.max(cols - 1, 1);
+        const stepY = height / Math.max(rows - 1, 1);
+        const radius = Math.max(4, Math.min(stepX, stepY) * (0.09 + rng() * 0.05));
+        const ox = -width / 2;
+        const oy = -height / 2;
+        for (let row = 0; row < rows; row += 1) {
+          for (let col = 0; col < cols; col += 1) {
+            if ((row + col + Math.floor(rng() * 3)) % 7 === 0) continue;
+            parts.push(filled(circlePath(ox + col * stepX, oy + row * stepY, radius), solidRoleTone(roles, row + col, 0.5 + rng() * 0.26), 1));
+          }
+        }
+      } else if (type === "grid") {
+        const lines = 4 + Math.floor(rng() * 3);
+        for (let i = 0; i < lines; i += 1) {
+          const px = -width / 2 + (width / (lines - 1)) * i;
+          const py = -height / 2 + (height / (lines - 1)) * i;
+          const color = opacityTone(roles.quiet, roles.bg, 0.46 + rng() * 0.12);
+          parts.push(linePath(`M${px},${-height / 2} V${height / 2}`, color, 4 + rng() * 3, 1));
+          parts.push(linePath(`M${-width / 2},${py} H${width / 2}`, color, 4 + rng() * 3, 1));
+        }
+      } else if (type === "wave") {
+        const rows = 3 + Math.floor(rng() * 2);
+        for (let i = 0; i < rows; i += 1) {
+          const yy = -height / 2 + height * (i + 0.5) / rows;
+          const amp = height * (0.06 + rng() * 0.03);
+          const d = `M${-width / 2},${yy} C${-width * 0.25},${yy - amp} ${-width * 0.08},${yy + amp} 0,${yy} C${width * 0.18},${yy - amp} ${width * 0.28},${yy + amp} ${width / 2},${yy - amp * 0.2}`;
+          parts.push(linePath(d, solidRoleTone(roles, i + 1, 0.68 + rng() * 0.14), 6 + rng() * 3, 1));
+        }
+      } else if (type === "bars") {
+        const rows = 4 + Math.floor(rng() * 4);
+        for (let i = 0; i < rows; i += 1) {
+          const yy = -height / 2 + height * (i + 0.5) / rows;
+          const len = width * (0.62 + rng() * 0.34);
+          const offset = (rng() - 0.5) * width * 0.16;
+          parts.push(linePath(`M${-len / 2 + offset},${yy} H${len / 2 + offset}`, solidRoleTone(roles, i, 0.62 + rng() * 0.18), 12 + rng() * 9, 1));
+        }
+      } else {
+        const cols = 4 + Math.floor(rng() * 3);
+        const rows = 4 + Math.floor(rng() * 3);
+        const size = Math.min(width / (cols + 0.8), height / (rows + 0.8));
+        const gap = size * 0.22;
+        const ox = -((cols * size + (cols - 1) * gap) / 2);
+        const oy = -((rows * size + (rows - 1) * gap) / 2);
+        for (let row = 0; row < rows; row += 1) {
+          for (let col = 0; col < cols; col += 1) {
+            if ((row + col) % 2) continue;
+            parts.push(filled(roundedRectPath(ox + col * (size + gap), oy + row * (size + gap), size, size, 2), solidRoleTone(roles, row + col, 0.5 + rng() * 0.2), 1));
+          }
+        }
+      }
+      return withTransformXY(x, y, 1, 1, rot, parts.join(""), 1);
+    }
+
+    function cornerTicks(w, h, roles, rng, inset = 70) {
+      const len = 74 + rng() * 34;
+      const width = 8 + rng() * 5;
+      const color = roles.dark;
+      return [
+        longLine(inset, inset, inset + len, inset, color, width, 0.58),
+        longLine(inset, inset, inset, inset + len, color, width, 0.58),
+        longLine(w - inset, h - inset, w - inset - len, h - inset, color, width, 0.58),
+        longLine(w - inset, h - inset, w - inset, h - inset - len, color, width, 0.58)
+      ].join("");
+    }
+
+    function radialCompanions(main, companions, colors, bg, rng, roles, cx, cy, rx, ry, count, start, opacity = 0.62) {
+      const parts = [];
+      for (let i = 0; i < count; i += 1) {
+        const angle = start + i * (360 / count);
+        const rad = angle * Math.PI / 180;
+        const x = cx + Math.cos(rad) * rx;
+        const y = cy + Math.sin(rad) * ry;
+        const scale = 0.42 + (i % 2) * 0.08 + rng() * 0.08;
+        parts.push(companionAt(main, companions, colors, bg, rng, roles, i, x, y, scale, angle + 14 + rng() * 10, opacity - i * 0.02));
+      }
+      return parts.join("");
+    }
+
+    function polylinePath(points) {
+      return points.map((point, index) => `${index ? "L" : "M"}${stripNumber(point[0], 0)},${stripNumber(point[1], 0)}`).join(" ");
+    }
+
+    function linkedNodes(points, roles, rng, closed = false, opacity = 0.62) {
+      const d = `${polylinePath(points)}${closed ? " Z" : ""}`;
+      const parts = [linePath(d, opacityTone(roles.dark, roles.bg, 0.82), 8 + rng() * 5, 1)];
+      points.forEach((point, index) => {
+        const r = 9 + (index % 2) * 5 + rng() * 3;
+        parts.push(filled(circlePath(point[0], point[1], r), solidRoleTone(roles, index + 2, 0.76 + rng() * 0.12), 1));
+      });
+      return parts.join("");
+    }
+
+    function dashedCurvePath(d, stroke, width, opacity = 1, dash = "18 18") {
+      return path({
+        d,
+        fill: "none",
+        stroke,
+        "stroke-width": width,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-dasharray": dash,
+        opacity
+      });
+    }
+
+    function rulerTicks(x, y, length, roles, rng, rot = 0, major = 7) {
+      const parts = [longLine(-length / 2, 0, length / 2, 0, opacityTone(roles.quiet, roles.bg, 0.68), 7, 1)];
+      for (let i = 0; i <= major; i += 1) {
+        const xx = -length / 2 + (length / major) * i;
+        const tick = i % 2 ? 18 : 34;
+        parts.push(linePath(`M${xx},${-tick / 2} V${tick / 2}`, opacityTone(roles.dark, roles.bg, 0.78), i % 2 ? 5 : 8, 1));
+      }
+      return withTransformXY(x, y, 1, 1, rot, parts.join(""), 1);
+    }
+
+    function hangingCord(x, top, bottom, roles, rng, sway = 42) {
+      const mid = (top + bottom) / 2;
+      const d = `M${x},${top} C${x - sway},${mid - 80} ${x + sway},${mid + 70} ${x},${bottom}`;
+      const parts = [
+        linePath(d, roles.dark, 8 + rng() * 4, 0.48),
+        filled(circlePath(x, top + 16, 10), roles.accent, 0.78),
+        filled(circlePath(x, bottom, 15), roles.quiet, 0.58)
+      ];
+      return parts.join("");
+    }
+
+    function curtainStrips(x, y, width, height, roles, rng, count = 5, rot = 0) {
+      const parts = [];
+      const stripW = width / count;
+      for (let i = 0; i < count; i += 1) {
+        const xx = -width / 2 + i * stripW + stripW * 0.5;
+        const sway = (i % 2 ? 1 : -1) * (10 + rng() * 18);
+        const d = `M${xx - stripW * 0.38},${-height / 2} C${xx + sway},${-height * 0.12} ${xx - sway},${height * 0.2} ${xx + stripW * 0.28},${height / 2} L${xx + stripW * 0.52},${height / 2} C${xx - sway * 0.4},${height * 0.18} ${xx + sway * 0.4},${-height * 0.12} ${xx + stripW * 0.38},${-height / 2} Z`;
+        parts.push(filled(d, solidRoleTone(roles, i, 0.48 + i * 0.07), 1));
+      }
+      return withTransformXY(x, y, 1, 1, rot, parts.join(""), 1);
+    }
+
+    function scallopBand(x, y, width, height, roles, rng, rot = 0) {
+      const count = 5 + Math.floor(rng() * 3);
+      const parts = [solidPanel(0, -height * 0.28, width, height * 0.34, roles.dark, 0.42, 0, 18)];
+      const step = width / count;
+      for (let i = 0; i < count; i += 1) {
+        const xx = -width / 2 + step * (i + 0.5);
+        parts.push(ellipsePanel(xx, height * 0.06, step * 0.62, height * 0.32, roleColor(roles, i), 0.48 + rng() * 0.16, rng() * 22 - 11));
+      }
+      return withTransformXY(x, y, 1, 1, rot, parts.join(""), 1);
+    }
+
+    function looseOrbitLines(cx, cy, rx, ry, roles, rng, count = 2) {
+      const parts = [];
+      for (let i = 0; i < count; i += 1) {
+        const rot = pick([-28, -14, 8, 20, 34], rng) + i * 12;
+        parts.push(ringLine(cx, cy, rx * (1 + i * 0.12), ry * (0.86 + i * 0.08), solidRoleTone(roles, i + 1, 0.7 + i * 0.08), 6 + rng() * 4, 1, rot));
+      }
+      return parts.join("");
+    }
+
+    function grammarLayouts() {
+      return [
+        "flow", "flow", "flow",
+        "overlap", "overlap",
+        "slice", "slice",
+        "crop", "crop",
+        "orbit", "field", "weave", "curtain", "pile",
+        "radial", "free"
+      ];
+    }
+
+    function grammarAnchor(rng, layout) {
+      const anchors = [
+        { zone: "tl", x: 0.26, y: 0.26 },
+        { zone: "tc", x: 0.5, y: 0.22 },
+        { zone: "tr", x: 0.74, y: 0.28 },
+        { zone: "ml", x: 0.24, y: 0.52 },
+        { zone: "cc", x: 0.5, y: 0.5 },
+        { zone: "mr", x: 0.76, y: 0.5 },
+        { zone: "bl", x: 0.28, y: 0.74 },
+        { zone: "bc", x: 0.52, y: 0.78 },
+        { zone: "br", x: 0.74, y: 0.72 }
+      ];
+      let anchor = pick(anchors, rng);
+      if (layout === "crop") {
+        const side = pick(["left", "right", "top", "bottom", "corner"], rng);
+        anchor = {
+          zone: side,
+          x: side === "left" ? -0.02 : side === "right" ? 1.02 : side === "corner" ? pick([-0.02, 1.02], rng) : 0.5 + (rng() - 0.5) * 0.22,
+          y: side === "top" ? -0.02 : side === "bottom" ? 1.02 : side === "corner" ? pick([-0.02, 1.02], rng) : 0.5 + (rng() - 0.5) * 0.22
+        };
+      }
+      if (layout === "slice") {
+        anchor = pick([
+          { zone: "tl", x: 0.18, y: 0.3 },
+          { zone: "tr", x: 0.82, y: 0.32 },
+          { zone: "bl", x: 0.24, y: 0.72 },
+          { zone: "br", x: 0.76, y: 0.7 },
+          { zone: "edge", x: pick([-0.02, 1.02], rng), y: 0.42 + rng() * 0.22 }
+        ], rng);
+      }
+      if (layout === "overlap") {
+        anchor = pick([
+          { zone: "ml", x: 0.34, y: 0.54 },
+          { zone: "mr", x: 0.66, y: 0.48 },
+          { zone: "bc", x: 0.5, y: 0.68 },
+          { zone: "tc", x: 0.48, y: 0.34 }
+        ], rng);
+      }
+      if (layout === "flow") anchor = pick(anchors.filter(item => item.zone !== "cc"), rng);
+      if (layout === "radial") anchor = { zone: "cc", x: 0.5 + (rng() - 0.5) * 0.08, y: 0.5 + (rng() - 0.5) * 0.08 };
+      return {
+        ...anchor,
+        x: anchor.x + (rng() - 0.5) * 0.08,
+        y: anchor.y + (rng() - 0.5) * 0.08
+      };
+    }
+
+    function makeGrammarField(rng, layout, index, anchor, axis) {
+      const oppositeX = anchor.x < 0.5 ? 0.68 + rng() * 0.22 : 0.1 + rng() * 0.22;
+      const oppositeY = anchor.y < 0.5 ? 0.62 + rng() * 0.22 : 0.1 + rng() * 0.22;
+      const nearX = clamp(anchor.x + (rng() - 0.5) * 0.34, -0.1, 1.1);
+      const nearY = clamp(anchor.y + (rng() - 0.5) * 0.34, -0.1, 1.1);
+      const kinds = layout === "slice"
+        ? ["wedge", "band", "blob", "triangle"]
+        : layout === "overlap"
+          ? ["blob", "ellipse", "blob", "capsule"]
+          : layout === "flow"
+            ? ["blob", "ellipse", "ring", "capsule"]
+        : layout === "orbit" || layout === "radial"
+          ? ["ellipse", "ring", "blob"]
+          : layout === "weave"
+            ? ["band", "blob", "capsule"]
+            : ["blob", "ellipse", "triangle", "capsule"];
+      const kind = pick(kinds, rng);
+      const broad = layout === "slice" || layout === "overlap" || layout === "flow";
+      return {
+        kind,
+        x: index ? oppositeX : nearX,
+        y: index ? oppositeY : nearY,
+        w: broad ? 0.34 + rng() * 0.44 : 0.28 + rng() * 0.26,
+        h: kind === "band" || kind === "capsule" ? 0.08 + rng() * 0.18 : broad ? 0.2 + rng() * 0.34 : 0.18 + rng() * 0.26,
+        rx: 0.15 + rng() * 0.18,
+        ry: 0.12 + rng() * 0.18,
+        rot: kind === "band" || kind === "wedge" || layout === "slice" ? axis + (rng() - 0.5) * 28 : -34 + rng() * 68,
+        opacity: 0.64 + rng() * 0.24,
+        role: index + Math.floor(rng() * 4)
+      };
+    }
+
+    function makeGrammarCompanions(rng, layout, anchor, axis) {
+      const count = layout === "radial" ? Math.floor(rng() * 4) : layout === "flow" || layout === "crop" ? Math.floor(rng() * 2) : Math.floor(rng() * 3);
+      const parts = [];
+      for (let i = 0; i < count; i += 1) {
+        const mode = pick(["near", "opposite", "arc", "edge"], rng);
+        const angle = (axis + 80 + i * (42 + rng() * 38)) * Math.PI / 180;
+        const x = mode === "near"
+          ? clamp(anchor.x + Math.cos(angle) * (0.16 + rng() * 0.14), -0.06, 1.06)
+          : mode === "opposite"
+            ? clamp(1 - anchor.x + (rng() - 0.5) * 0.2, 0.08, 0.92)
+            : mode === "edge"
+              ? pick([0.12, 0.88], rng)
+              : clamp(0.5 + Math.cos(angle) * (0.28 + rng() * 0.14), 0.08, 0.92);
+        const y = mode === "near"
+          ? clamp(anchor.y + Math.sin(angle) * (0.12 + rng() * 0.16), -0.06, 1.06)
+          : mode === "opposite"
+            ? clamp(1 - anchor.y + (rng() - 0.5) * 0.2, 0.08, 0.92)
+            : mode === "edge"
+              ? 0.18 + rng() * 0.64
+              : clamp(0.5 + Math.sin(angle) * (0.22 + rng() * 0.1), 0.08, 0.92);
+        parts.push({
+          x,
+          y,
+          s: 0.34 + rng() * 0.34,
+          r: axis * 0.36 + rng() * 48 - 24,
+          opacity: 0.7 + rng() * 0.18
+        });
+      }
+      return parts;
+    }
+
+    function makeGrammarLines(rng, layout, anchor, axis) {
+      const pool = layout === "network"
+        ? ["network", "route", "dash"]
+        : layout === "orbit" || layout === "radial"
+          ? ["orbit", "sweep", "dash"]
+          : layout === "flow"
+            ? ["sweep", "wave", "orbit"]
+          : layout === "slice"
+            ? ["sweep", "zigzag", "route"]
+          : layout === "overlap"
+            ? ["sweep", "route", "wave"]
+          : layout === "curtain" || layout === "weave"
+            ? ["wave", "sweep", "orbit"]
+            : ["sweep", "zigzag", "route", "wave"];
+      const count = rng() > 0.56 ? 1 : 0;
+      return Array.from({ length: count }, (_, index) => ({
+        type: pick(pool, rng),
+        x: clamp(anchor.x + (rng() - 0.5) * 0.42, 0.1, 0.9),
+        y: clamp(anchor.y + (rng() - 0.5) * 0.42, 0.1, 0.9),
+        axis: axis + (rng() - 0.5) * 36 + index * 12,
+        role: index + Math.floor(rng() * 4),
+        opacity: 0.72 + rng() * 0.16
+      }));
+    }
+
+    function makeGrammarPlan(rng, index = 0) {
+      const layout = pick(grammarLayouts(), rng);
+      const anchor = grammarAnchor(rng, layout);
+      const axis = pick([-46, -34, -24, -14, 14, 24, 34, 46], rng) + (rng() - 0.5) * 12;
+      const crop = layout === "crop" || layout === "slice" || rng() > 0.76;
+      const centerDistance = Math.hypot(anchor.x - 0.5, anchor.y - 0.5);
+      const mainScale = crop
+        ? 2.28 + rng() * 1.78
+        : layout === "radial"
+          ? 1.02 + rng() * 0.32
+          : 1.2 + rng() * 0.68;
+      const fieldCount = layout === "overlap" || layout === "pile"
+        ? 2 + Math.floor(rng() * 2)
+        : layout === "flow" || layout === "slice"
+          ? 1 + Math.floor(rng() * 2)
+          : rng() > 0.42 ? 1 + Math.floor(rng() * 2) : 0;
+      const densityType = pick(["none", "none", "none", "dots", "wave", "checker"], rng);
+      const plan = {
+        engine: "grammar",
+        index,
+        layout,
+        zone: anchor.zone,
+        axis,
+        crop,
+        main: {
+          x: anchor.x,
+          y: anchor.y,
+          s: mainScale,
+          r: axis * (0.18 + rng() * 0.35) + (rng() - 0.5) * 18
+        },
+        subject: {
+          support: rng() > (crop ? 0.32 : 0.46),
+          cut: rng() > (crop ? 0.46 : 0.66),
+          accent: rng() > 0.7
+        },
+        fields: Array.from({ length: fieldCount }, (_, fieldIndex) => makeGrammarField(rng, layout, fieldIndex, anchor, axis)),
+        companions: makeGrammarCompanions(rng, layout, anchor, axis),
+        lines: makeGrammarLines(rng, layout, anchor, axis),
+        density: densityType === "none" ? null : {
+          type: densityType,
+          x: clamp(1 - anchor.x + (rng() - 0.5) * 0.22, 0.12, 0.88),
+          y: clamp(1 - anchor.y + (rng() - 0.5) * 0.22, 0.12, 0.88),
+          w: 0.18 + rng() * 0.24,
+          h: 0.14 + rng() * 0.24,
+          r: axis * 0.28 + (rng() - 0.5) * 18,
+          opacity: 0.58 + rng() * 0.22
+        },
+        rhythm: pick(["open", "tight", "serial", "counter", "quiet"], rng)
+      };
+      plan.score = grammarPlanScore(plan, centerDistance);
+      plan.signature = `${layout}:${anchor.zone}:${Math.round(axis / 18)}:${crop ? "crop" : "inside"}`;
+      return plan;
+    }
+
+    function grammarPlanScore(plan, centerDistance = Math.hypot(plan.main.x - 0.5, plan.main.y - 0.5)) {
+      let score = 1;
+      score += plan.crop ? 0.08 : 0.08;
+      score += centerDistance > 0.16 ? 0.18 : -0.1;
+      score += plan.fields.length >= 1 && plan.fields.length <= 3 ? 0.18 : -0.12;
+      score += plan.lines.length <= 1 ? 0.12 : -0.04;
+      score += plan.companions.length <= 2 ? 0.14 : -0.08;
+      score += plan.density ? 0.04 : 0.08;
+      if (["flow", "overlap", "slice", "crop"].includes(plan.layout)) score += 0.22;
+      if (["grid", "frame", "network"].includes(plan.layout)) score -= 0.28;
+      if (plan.main.s > 1.05 && plan.main.s < 2.15) score += 0.14;
+      if (plan.main.s >= 2.15 && plan.crop) score += 0.18;
+      if (plan.layout === "free" && !plan.crop && plan.lines.length === 0 && !plan.density) score -= 0.16;
+      return score;
+    }
+
+    function grammarDistance(a, b) {
+      let distance = 0;
+      if (a.layout !== b.layout) distance += 0.34;
+      if (a.zone !== b.zone) distance += 0.24;
+      if (a.crop !== b.crop) distance += 0.16;
+      distance += Math.min(0.18, Math.abs(a.axis - b.axis) / 180);
+      distance += Math.min(0.18, Math.hypot(a.main.x - b.main.x, a.main.y - b.main.y));
+      if ((a.density?.type || "none") !== (b.density?.type || "none")) distance += 0.12;
+      if (a.rhythm !== b.rhythm) distance += 0.1;
+      return distance;
+    }
+
+    function selectGrammarPlans(seed, count = 9) {
+      const rng = rngFrom(seed + 91237);
+      const candidates = Array.from({ length: 96 }, (_, index) => {
+        const plan = makeGrammarPlan(rng, index);
+        plan.rank = plan.score + rng() * 0.16;
+        return plan;
+      }).sort((a, b) => b.rank - a.rank);
+      const selected = [];
+      const thresholds = [0.58, 0.48, 0.38, 0.26, 0];
+      const layoutCounts = {};
+      let cropCount = 0;
+      const preferredLayouts = ["flow", "overlap", "slice", "crop"];
+      const canUsePlan = (candidate, threshold, strict = true) => {
+        if (strict && (layoutCounts[candidate.layout] || 0) >= (preferredLayouts.includes(candidate.layout) ? 3 : 1)) return false;
+        if (strict && candidate.crop && cropCount >= Math.ceil(count * 0.58)) return false;
+        if (selected.some(item => item.signature === candidate.signature)) return false;
+        return selected.every(item => grammarDistance(item, candidate) >= threshold);
+      };
+      const pushPlan = (candidate) => {
+        selected.push(candidate);
+        layoutCounts[candidate.layout] = (layoutCounts[candidate.layout] || 0) + 1;
+        if (candidate.crop) cropCount += 1;
+      };
+      preferredLayouts.forEach(layout => {
+        const candidate = candidates.find(item => item.layout === layout && canUsePlan(item, 0.22, false));
+        if (candidate && selected.length < count) pushPlan(candidate);
+      });
+      thresholds.some(threshold => {
+        for (const candidate of candidates) {
+          if (selected.length >= count) return true;
+          if (canUsePlan(candidate, threshold, true)) pushPlan(candidate);
+        }
+        return selected.length >= count;
+      });
+      candidates.forEach(candidate => {
+        if (selected.length < count && !selected.includes(candidate) && canUsePlan(candidate, 0.12, false)) pushPlan(candidate);
+      });
+      return selected.slice(0, count);
+    }
+
+    function renderGrammarField(field, roles, w, h, rng) {
+      const color = opacityTone(roleColor(roles, field.role), roles.bg, field.opacity);
+      const x = field.x * w;
+      const y = field.y * h;
+      const width = field.w * w;
+      const height = field.h * h;
+      if (field.kind === "wedge") {
+        const d = `M${-width * 0.58},${-height * 0.48} C${-width * 0.2},${-height * 0.58} ${width * 0.18},${-height * 0.46} ${width * 0.6},${-height * 0.28} L${width * 0.28},${height * 0.48} C${-width * 0.1},${height * 0.36} ${-width * 0.42},${height * 0.18} ${-width * 0.58},${-height * 0.48} Z`;
+        return withTransformXY(x, y, 1, 1, field.rot, filled(d, color), 1);
+      }
+      if (field.kind === "ring") return ringLine(x, y, width * 0.5, height * 0.58, color, 8 + rng() * 8, 1, field.rot);
+      if (field.kind === "triangle") return trianglePanel(x, y, Math.min(width, height) * 0.64, color, 1, field.rot);
+      if (field.kind === "blob") return blobPanel(x, y, field.rx * w, field.ry * h, color, 1, field.rot);
+      if (field.kind === "ellipse") return ellipsePanel(x, y, field.rx * w, field.ry * h, color, 1, field.rot);
+      return solidPanel(x, y, width, height, color, 1, field.rot, field.kind === "capsule" ? height * 0.5 : 8 + rng() * 24);
+    }
+
+    function renderGrammarLine(line, roles, w, h, rng) {
+      const color = opacityTone(roleColor(roles, line.role), roles.bg, 0.82);
+      const x = line.x * w;
+      const y = line.y * h;
+      if (line.type === "orbit") return looseOrbitLines(x, y, w * (0.22 + rng() * 0.16), h * (0.14 + rng() * 0.14), roles, rng, 1 + Math.floor(rng() * 2));
+      if (line.type === "zigzag") return zigzagLine(x, y, w * (0.56 + rng() * 0.34), h * (0.05 + rng() * 0.05), 5 + Math.floor(rng() * 3), color, 8 + rng() * 7, 1, line.axis);
+      if (line.type === "measure") return rulerTicks(x, y, w * (0.34 + rng() * 0.28), roles, rng, line.axis, 5 + Math.floor(rng() * 5));
+      if (line.type === "parallel") {
+        const parts = [];
+        for (let i = 0; i < 2; i += 1) {
+          parts.push(linePath(`M${x - w * 0.24},${y + (i - 0.5) * h * 0.06} C${x - w * 0.08},${y - h * 0.02} ${x + w * 0.1},${y + h * 0.05} ${x + w * 0.26},${y + (i - 0.5) * h * 0.04}`, solidRoleTone(roles, line.role + i, 0.72 + i * 0.08), 8 + rng() * 4, 1));
+        }
+        return parts.join("");
+      }
+      if (line.type === "network") {
+        const pts = Array.from({ length: 4 }, (_, index) => [
+          clamp(x + Math.cos((line.axis + index * 92) * Math.PI / 180) * w * (0.14 + rng() * 0.14), w * 0.06, w * 0.94),
+          clamp(y + Math.sin((line.axis + index * 76) * Math.PI / 180) * h * (0.12 + rng() * 0.14), h * 0.06, h * 0.94)
+        ]);
+        return linkedNodes(pts, roles, rng, rng() > 0.5, 1);
+      }
+      if (line.type === "route" || line.type === "dash") {
+        const d = `M${w * 0.08},${y} C${w * 0.26},${y - h * 0.28} ${w * 0.62},${y + h * 0.28} ${w * 0.92},${y - h * 0.06}`;
+        return dashedCurvePath(d, color, 7 + rng() * 5, 1, line.type === "dash" ? "16 18" : "28 18");
+      }
+      if (line.type === "wave") return waveCluster(x, y, color, 1, line.axis);
+      return structureCurve(w, h, roles, rng, pick(["diagonal", "loop", "orthogonal"], rng));
+    }
+
+    function broadBrushPanel(w, h, roles, rng, axis = 0, side = 1) {
+      const y = h * (0.5 + (rng() - 0.5) * 0.22);
+      const d = `M${w * -0.14},${y - h * 0.08}
+        C${w * 0.16},${y - h * (0.24 + rng() * 0.14)} ${w * 0.44},${y + h * (0.02 + rng() * 0.12)} ${w * 1.12},${y - h * 0.18 * side}
+        L${w * 1.14},${y + h * (0.12 + rng() * 0.12)}
+        C${w * 0.76},${y + h * (0.28 + rng() * 0.12)} ${w * 0.3},${y + h * 0.12} ${w * -0.12},${y + h * 0.24}
+        Z`;
+      return withTransformXY(w * 0.5, h * 0.5, 1, 1, axis * 0.16, filled(d, solidRoleTone(roles, 1 + Math.floor(rng() * 3), 0.62 + rng() * 0.18)), 1);
+    }
+
+    function softCutoutBlob(x, y, rx, ry, bg, rot = 0) {
+      return blobPanel(x, y, rx, ry, bg, 1, rot);
+    }
+
+    function renderGrammarComposition(plan, main, lineItem, colors, bg, rng, w, h, u, supportItems = [], roles = compositionRoles(colors, rng), companionSeed = null) {
+      const companions = templateCompanions(main, supportItems, rng, 5);
+      const seededCompanions = companionSeed ? [companionSeed, ...companions] : companions;
+      const elements = [];
+      const mainPlan = {
+        x: plan.main.x * w,
+        y: plan.main.y * h,
+        s: plan.main.s * u,
+        r: plan.main.r
+      };
+      if (["flow", "slice", "overlap"].includes(plan.layout) && rng() > 0.24) {
+        elements.push(broadBrushPanel(w, h, roles, rng, plan.axis, mainPlan.y > h * 0.5 ? -1 : 1));
+      }
+      plan.fields.forEach(field => elements.push(renderGrammarField(field, roles, w, h, rng)));
+      if (plan.layout === "curtain") {
+        elements.push(curtainStrips(w * (0.46 + rng() * 0.1), h * 0.5, w * (0.42 + rng() * 0.24), h * (0.62 + rng() * 0.22), roles, rng, 3 + Math.floor(rng() * 3), plan.axis * 0.16));
+      }
+      if (plan.layout === "weave" && rng() > 0.26) {
+        elements.push(densityPatch(w * 0.5, h * 0.5, w * (0.42 + rng() * 0.22), h * (0.2 + rng() * 0.18), roles, rng, pick(["wave", "dots", "checker"], rng), plan.axis, 0.42));
+      }
+      if (plan.layout === "radial" && rng() > 0.26) {
+        elements.push(radialCompanions(main, seededCompanions, colors, bg, rng, roles, w * 0.5, h * 0.5, w * (0.23 + rng() * 0.12), h * (0.18 + rng() * 0.1), 3 + Math.floor(rng() * 3), plan.axis, 0.82));
+      }
+      if (plan.layout === "overlap" && rng() > 0.38) {
+        elements.push(ellipsePanel(mainPlan.x + (mainPlan.x < w * 0.5 ? 1 : -1) * w * 0.18, mainPlan.y - h * 0.1, w * (0.2 + rng() * 0.12), h * (0.18 + rng() * 0.12), solidRoleTone(roles, 3, 0.78), 1, plan.axis * -0.28));
+        elements.push(softCutoutBlob(mainPlan.x + (rng() - 0.5) * w * 0.16, mainPlan.y + h * 0.14, w * 0.12, h * 0.1, bg, plan.axis));
+      }
+      plan.lines.forEach(line => elements.push(renderGrammarLine(line, roles, w, h, rng)));
+      if (plan.density) {
+        elements.push(densityPatch(plan.density.x * w, plan.density.y * h, plan.density.w * w, plan.density.h * h, roles, rng, plan.density.type, plan.density.r, plan.density.opacity));
+      }
+      plan.companions.forEach((item, index) => {
+        elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, index, item.x * w, item.y * h, item.s * u, item.r, item.opacity));
+      });
+      if (plan.crop && itemKind(main) === "area" && rng() > 0.36) {
+        elements.push(keywordSilhouetteAt(main, roles.support, bg, rng, mainPlan.x + (rng() - 0.5) * w * 0.12, mainPlan.y + (rng() - 0.5) * h * 0.12, mainPlan.s * (0.62 + rng() * 0.18), mainPlan.r + 10, 0.48 + rng() * 0.14));
+      }
+      elements.push(subjectTransform(mainPlan, renderComposedSubject(main, colors, bg, rng, false, plan.subject, roles), 1));
+      if (lineItem && itemKind(main) === "area" && plan.lines.length < 2 && rng() > 0.72) {
+        elements.push(withTransform(w * (mainPlan.x > w * 0.5 ? 0.22 : 0.78), h * (mainPlan.y > h * 0.5 ? 0.28 : 0.72), 0.48 * u, plan.axis * 0.45, renderLineSymbol(lineItem, colors, bg, rng)));
+      }
+      return elements.join("");
+    }
+
+    function renderTemplateComposition(templateId, main, lineItem, colors, bg, rng, w, h, u, supportItems = [], roles = compositionRoles(colors, rng), companionSeed = null) {
+      const { family, variant } = templateParts(templateId);
+      const companions = templateCompanions(main, supportItems, rng, 5);
+      const options = subjectOptionsFor(templateId, rng);
+      const seededCompanions = companionSeed ? [companionSeed, ...companions] : companions;
+      const elements = [];
+
+      if (family === "badge") {
+        const config = {
+          center: [w * 0.5, h * 0.5, 1.55, -6],
+          offset: [w * 0.58, h * 0.42, 1.62, 12],
+          cross: [w * 0.48, h * 0.52, 1.42, -14],
+          diamond: [w * 0.5, h * 0.48, 1.5, 8],
+          window: [w * 0.54, h * 0.54, 1.34, -4]
+        }[variant] || [w * 0.5, h * 0.5, 1.5, 0];
+        elements.push(blobPanel(config[0] + w * 0.02, config[1] + h * 0.02, w * 0.28, h * 0.24, roles.support, 0.42, config[3] - 8));
+        if (variant === "cross") {
+          elements.push(solidPanel(w * 0.5, h * 0.48, w * 0.98, h * 0.13, roles.dark, 0.58, -15, 6));
+          elements.push(solidPanel(w * 0.5, h * 0.5, w * 0.14, h * 0.92, roles.accent, 0.46, 12, 6));
+        } else if (variant === "diamond") {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.54, h * 0.54, roles.quiet, 10, 0.56, 45, 0));
+          elements.push(radialCompanions(main, seededCompanions, colors, bg, rng, roles, w * 0.5, h * 0.5, w * 0.31, h * 0.31, 4, 45, 0.48));
+        } else if (variant === "window") {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.62, h * 0.48, roles.dark, 13, 0.5, -3, 22));
+          elements.push(solidPanel(w * 0.22, h * 0.72, w * 0.25, h * 0.11, roles.accent, 0.58, -8, 24));
+        } else {
+          elements.push(ringLine(config[0], config[1], w * 0.28, h * 0.22, roles.dark, 13, 0.44, config[3] + 10));
+          if (rng() > 0.48) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.22, h * 0.24, 0.52 * u, -18, 0.56));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, config[0], config[1], config[2] * u, config[3] + (rng() - 0.5) * 8, options, 1));
+        return elements.join("");
+      }
+
+      if (family === "orbit") {
+        const cx = variant === "half" ? w * 0.68 : variant === "node" ? w * 0.44 : w * 0.5;
+        const cy = variant === "halo" ? h * 0.46 : h * 0.5;
+        const rx = w * (variant === "wide" ? 0.38 : variant === "half" ? 0.5 : 0.31);
+        const ry = h * (variant === "tilt" ? 0.18 : variant === "halo" ? 0.28 : 0.24);
+        elements.push(ringLine(cx, cy, rx, ry, roles.quiet, 14, 0.48, variant === "tilt" ? -24 : 0));
+        if (variant === "half") {
+          elements.push(ellipsePanel(w * 0.98, h * 0.55, w * 0.42, h * 0.54, roles.support, 0.36, -12));
+          elements.push(solidPanel(w * 0.18, h * 0.72, w * 0.46, h * 0.12, roles.dark, 0.52, -8, 4));
+        } else if (variant === "node") {
+          elements.push(densityPatch(w * 0.72, h * 0.26, w * 0.18, h * 0.18, roles, rng, "dots", 0, 0.6));
+        } else if (variant === "halo") {
+          elements.push(ringLine(cx, cy, rx * 0.72, ry * 0.78, roles.accent, 10, 0.44, 16));
+        }
+        elements.push(radialCompanions(main, seededCompanions, colors, bg, rng, roles, cx, cy, rx * 0.78, ry * 0.78, variant === "node" ? 3 : 2, -36 + rng() * 48, 0.54));
+        elements.push(subjectAt(main, colors, bg, rng, roles, cx + (variant === "wide" ? -w * 0.06 : 0), cy, (variant === "half" ? 1.22 : 1.36) * u, variant === "tilt" ? -18 : 8, options, 1));
+        return elements.join("");
+      }
+
+      if (family === "grid") {
+        const cell = w / 4.4;
+        const startX = w * 0.22;
+        const startY = h * 0.22;
+        const focus = {
+          "nine-break": [1, 1],
+          "checker-break": [2, 1],
+          diamond: [1, 2],
+          stair: [2, 2],
+          cluster: [1, 1]
+        }[variant] || [1, 1];
+        if (variant === "diamond") {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.62, h * 0.62, roles.quiet, 12, 0.42, 45));
+        }
+        for (let row = 0; row < 3; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            const isFocus = row === focus[1] && col === focus[0];
+            const x = startX + col * cell;
+            const y = startY + row * cell;
+            if (variant === "stair" && col + row < 2) continue;
+            if (!isFocus) {
+              const opacity = variant === "checker-break" ? ((row + col) % 2 ? 0.18 : 0.38) : 0.26 + rng() * 0.12;
+              const shape = variant === "cluster" && rng() > 0.45 ? "ellipse" : "rect";
+              elements.push(shape === "ellipse"
+                ? ellipsePanel(x, y, cell * 0.28, cell * 0.24, roleColor(roles, row + col), opacity, rng() * 24 - 12)
+                : solidPanel(x, y, cell * 0.5, cell * 0.5, roleColor(roles, row + col), opacity, rng() * 18 - 9, variant === "checker-break" ? 4 : 18));
+            }
+          }
+        }
+        if (variant === "cluster") elements.push(densityPatch(w * 0.22, h * 0.74, w * 0.28, h * 0.14, roles, rng, "bars", -8, 0.54));
+        const fx = startX + focus[0] * cell;
+        const fy = startY + focus[1] * cell;
+        elements.push(subjectAt(main, colors, bg, rng, roles, fx, fy, 1.24 * u, -8 + rng() * 16, options, 1));
+        if (rng() > 0.32) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.73, h * 0.24, 0.54 * u, 14, 0.54));
+        return elements.join("");
+      }
+
+      if (family === "diagonal") {
+        const dir = rng() > 0.5 ? 1 : -1;
+        const baseRot = dir * pick([14, 18, 24, 30], rng);
+        if (variant === "cross") {
+          elements.push(solidPanel(w * 0.5, h * 0.48, w * 1.24, h * 0.18, roles.dark, 0.72, baseRot, 3));
+          elements.push(solidPanel(w * 0.5, h * 0.55, w * 1.18, h * 0.16, roles.accent, 0.64, -baseRot, 3));
+        } else if (variant === "zigzag") {
+          elements.push(zigzagLine(w * 0.5, h * 0.45, w * 1.04, h * 0.11, 7, roles.dark, 18, 0.62, baseRot * 0.2));
+          elements.push(solidPanel(w * 0.54, h * 0.64, w * 0.72, h * 0.16, roles.support, 0.42, baseRot, 10));
+        } else if (variant === "split") {
+          elements.push(solidPanel(w * 0.42, h * 0.36, w * 1.2, h * 0.32, roles.support, 0.54, baseRot, 0));
+          elements.push(solidPanel(w * 0.62, h * 0.68, w * 1.04, h * 0.26, roles.quiet, 0.5, baseRot, 0));
+        } else if (variant === "rake") {
+          for (let i = 0; i < 5; i += 1) {
+            elements.push(solidPanel(w * (0.18 + i * 0.18), h * (0.12 + i * 0.14), w * 0.38, h * 0.065, roleColor(roles, i), 0.54, baseRot, 3));
+          }
+        } else {
+          elements.push(solidPanel(w * 0.5, h * 0.5, w * 1.28, h * 0.22, roles.support, 0.64, baseRot, 6));
+          elements.push(solidPanel(w * 0.52, h * 0.42, w * 0.72, h * 0.08, roles.dark, 0.54, baseRot, 4));
+        }
+        const x = variant === "split" ? w * 0.36 : w * 0.58;
+        const y = variant === "rake" ? h * 0.62 : h * 0.52;
+        if (rng() > 0.42) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.24, h * 0.28, 0.52 * u, -baseRot, 0.5));
+        elements.push(subjectAt(main, colors, bg, rng, roles, x, y, 1.42 * u, baseRot * 0.28, options, 1));
+        return elements.join("");
+      }
+
+      if (family === "crop") {
+        const plans = {
+          left: [w * -0.02, h * 0.54, 3.35, -10, w * 0.72, h * 0.26],
+          right: [w * 1.02, h * 0.4, 3.2, 16, w * 0.24, h * 0.72],
+          bottom: [w * 0.5, h * 1.04, 3.72, 5, w * 0.24, h * 0.26],
+          corner: [w * 0.03, h * 1.0, 3.85, -28, w * 0.74, h * 0.22],
+          giant: [w * 0.5, h * 0.48, 4.4, 10, w * 0.78, h * 0.78]
+        };
+        const p = plans[variant] || plans.left;
+        elements.push(keywordSilhouetteAt(main, roles.support, bg, rng, p[0] + (rng() - 0.5) * w * 0.08, p[1], p[2] * 0.78 * u, p[3] + 9, 0.32));
+        if (variant !== "giant") elements.push(solidPanel((p[0] + w * 0.5) / 2, (p[1] + h * 0.5) / 2, w * 0.9, h * 0.12, roles.accent, 0.5, p[3] + 10, 22));
+        if (rng() > 0.46) elements.push(densityPatch(p[4], p[5], w * 0.2, h * 0.16, roles, rng, pick(["wave", "grid", "bars"], rng), p[3] * 0.3, 0.52));
+        elements.push(subjectAt(main, colors, bg, rng, roles, p[0], p[1], p[2] * u, p[3] + (rng() - 0.5) * 6, options, 1));
+        elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, p[4], p[5], 0.58 * u, -p[3], 0.62));
+        return elements.join("");
+      }
+
+      if (family === "density") {
+        const densityType = variant.includes("dot") ? "dots" : variant.includes("wave") ? "wave" : variant.includes("grid") ? "grid" : variant.includes("line") ? "bars" : "checker";
+        const left = rng() > 0.5;
+        const patchX = left ? w * 0.22 : w * 0.78;
+        elements.push(densityPatch(patchX, h * 0.48, w * 0.34, h * 0.5, roles, rng, densityType, pick([-12, 0, 10, 18], rng), 0.62));
+        elements.push(ellipsePanel(left ? w * 0.72 : w * 0.28, h * 0.42, w * 0.22, h * 0.18, roles.support, 0.42, -12));
+        if (variant.includes("checker")) elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.74, h * 0.74, roles.quiet, 9, 0.32, 0, 10));
+        elements.push(subjectAt(main, colors, bg, rng, roles, left ? w * 0.62 : w * 0.38, h * 0.58, 1.44 * u, left ? -10 : 12, options, 1));
+        if (rng() > 0.38) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, left ? w * 0.82 : w * 0.18, h * 0.22, 0.5 * u, 12, 0.52));
+        return elements.join("");
+      }
+
+      if (family === "frame") {
+        const rot = variant === "window" ? -5 : variant === "inset" ? 7 : 0;
+        if (variant === "box") {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.66, h * 0.66, roles.dark, 14, 0.52, 0, 24));
+        } else if (variant === "double") {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.7, h * 0.7, roles.quiet, 10, 0.36, 0, 16));
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.54, h * 0.54, roles.dark, 12, 0.54, 45, 4));
+        } else if (variant === "corner") {
+          elements.push(cornerTicks(w, h, roles, rng, 78));
+        } else if (variant === "window") {
+          elements.push(solidPanel(w * 0.52, h * 0.54, w * 0.56, h * 0.5, roles.support, 0.26, rot, 26));
+          elements.push(rectOutline(w * 0.52, h * 0.54, w * 0.58, h * 0.48, roles.dark, 12, 0.56, rot, 26));
+        } else {
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.78, h * 0.78, roles.quiet, 8, 0.3, 0, 8));
+          elements.push(solidPanel(w * 0.22, h * 0.78, w * 0.3, h * 0.1, roles.accent, 0.56, -8, 6));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.5, 1.44 * u, rot + (rng() - 0.5) * 12, options, 1));
+        if (rng() > 0.38) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.72, h * 0.28, 0.5 * u, -18, 0.5));
+        return elements.join("");
+      }
+
+      if (family === "accent") {
+        const anchor = variant === "triangle"
+          ? trianglePanel(w * 0.66, h * 0.36, 142, roles.accent, 0.64, 18)
+          : variant === "block"
+            ? solidPanel(w * 0.66, h * 0.38, w * 0.34, h * 0.22, roles.dark, 0.64, -6, 8)
+            : variant === "ring"
+              ? `${ellipsePanel(w * 0.66, h * 0.36, w * 0.18, h * 0.15, roles.accent, 0.72, 0)}${ellipsePanel(w * 0.68, h * 0.36, w * 0.1, h * 0.085, bg, 1, 0)}`
+              : variant === "signal"
+                ? `${ringLine(w * 0.67, h * 0.36, w * 0.22, h * 0.15, roles.accent, 11, 0.45, -10)}${ringLine(w * 0.67, h * 0.36, w * 0.13, h * 0.09, roles.support, 9, 0.4, -10)}`
+                : ellipsePanel(w * 0.68, h * 0.34, w * 0.18, h * 0.16, roles.accent, 0.72, 0);
+        elements.push(anchor);
+        elements.push(solidPanel(w * 0.33, h * 0.68, w * 0.54, h * 0.14, roles.support, 0.46, -12, 18));
+        if (rng() > 0.44) elements.push(densityPatch(w * 0.18, h * 0.24, w * 0.18, h * 0.16, roles, rng, pick(["dots", "wave", "grid"], rng), 0, 0.46));
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.43, h * 0.54, 1.46 * u, -8, options, 1));
+        elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.74, h * 0.68, 0.46 * u, 18, 0.52));
+        return elements.join("");
+      }
+
+      if (family === "radial") {
+        const cx = variant === "fan" ? w * 0.22 : w * 0.5;
+        const cy = variant === "clock" ? h * 0.54 : h * 0.5;
+        if (variant === "burst") {
+          elements.push(sparklePanel(cx, cy, 210, roles.support, 0.48, 0));
+        } else if (variant === "fan") {
+          for (let i = 0; i < 5; i += 1) {
+            elements.push(solidPanel(cx + w * 0.22 + i * w * 0.05, cy - h * 0.08 + i * h * 0.04, w * 0.62, h * 0.09, roleColor(roles, i), 0.36 + i * 0.06, -38 + i * 14, 6));
+          }
+        } else if (variant === "pinwheel") {
+          for (let i = 0; i < 4; i += 1) {
+            elements.push(trianglePanel(cx, cy, 180, roleColor(roles, i), 0.42, i * 90 + 45));
+          }
+        } else {
+          elements.push(ringLine(cx, cy, w * 0.3, h * 0.3, roles.quiet, 12, 0.42, 0));
+          elements.push(ringLine(cx, cy, w * 0.2, h * 0.2, roles.accent, 9, 0.36, 0));
+        }
+        if (variant === "clock") elements.push(radialCompanions(main, seededCompanions, colors, bg, rng, roles, cx, cy, w * 0.29, h * 0.29, 6, -90, 0.44));
+        else elements.push(radialCompanions(main, seededCompanions, colors, bg, rng, roles, cx, cy, w * 0.28, h * 0.2, 3, -24, 0.48));
+        elements.push(subjectAt(main, colors, bg, rng, roles, cx, cy, 1.22 * u, pick([-16, -6, 8, 18], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "mirror") {
+        const vertical = variant === "vertical" || variant === "quad";
+        const horizontal = variant === "horizontal" || variant === "quad";
+        elements.push(solidPanel(w * 0.5, h * 0.5, vertical ? w * 0.04 : w * 0.74, horizontal ? h * 0.04 : h * 0.74, roles.quiet, 0.32, variant === "diagonal" ? 45 : 0, 0));
+        if (variant === "diagonal") elements.push(solidPanel(w * 0.5, h * 0.5, w * 1.1, h * 0.1, roles.support, 0.42, -35, 4));
+        elements.push(keywordSilhouetteAt(main, roles.support, bg, rng, w * 0.34, h * 0.5, 1.18 * u, -10, 0.44));
+        elements.push(keywordSilhouetteAt(main, roles.accent, bg, rng, w * 0.66, h * 0.5, 1.18 * u, 10, 0.44));
+        if (horizontal) {
+          elements.push(keywordSilhouetteAt(main, roles.quiet, bg, rng, w * 0.5, h * 0.32, 0.72 * u, -6, 0.38));
+          elements.push(keywordSilhouetteAt(main, roles.dark, bg, rng, w * 0.5, h * 0.68, 0.72 * u, 6, 0.38));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.5, 1.24 * u, 0, options, 1));
+        return elements.join("");
+      }
+
+      if (family === "path") {
+        const y = variant === "stair" ? h * 0.56 : h * (0.42 + rng() * 0.2);
+        if (variant === "spring") {
+          elements.push(springMark(w * 0.48, h * 0.52, roles.accent, 0.58, -12));
+          elements.push(ringLine(w * 0.5, h * 0.52, w * 0.32, h * 0.18, roles.quiet, 10, 0.34, -12));
+        } else if (variant === "wave") {
+          elements.push(structureCurve(w, h, roles, rng, "loop"));
+          elements.push(waveCluster(w * 0.52, h * 0.62, roles.support, 0.42, -8));
+        } else if (variant === "stair") {
+          let d = `M${w * 0.12},${h * 0.72}`;
+          for (let i = 0; i < 5; i += 1) {
+            d += ` H${w * (0.2 + i * 0.14)} V${h * (0.72 - (i + 1) * 0.09)}`;
+          }
+          elements.push(linePath(d, roles.dark, 15, 0.56));
+        } else {
+          elements.push(ringLine(w * 0.5, h * 0.5, w * 0.28, h * 0.38, roles.quiet, 10, 0.36, 24));
+          elements.push(structureCurve(w, h, roles, rng, "diagonal"));
+        }
+        elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.22, y - h * 0.12, 0.48 * u, -18, 0.5));
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.58, y, 1.34 * u, 8, options, 1));
+        elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.78, y + h * 0.18, 0.54 * u, 18, 0.5));
+        return elements.join("");
+      }
+
+      if (family === "field") {
+        if (variant === "constellation") {
+          elements.push(ringLine(w * 0.52, h * 0.5, w * 0.35, h * 0.26, roles.quiet, 8, 0.32, -16));
+          elements.push(densityPatch(w * 0.66, h * 0.28, w * 0.24, h * 0.16, roles, rng, "dots", 0, 0.5));
+          elements.push(longLine(w * 0.18, h * 0.74, w * 0.78, h * 0.24, roles.dark, 9, 0.48));
+        } else if (variant === "stripe") {
+          for (let i = 0; i < 5; i += 1) {
+            elements.push(solidPanel(w * (0.12 + i * 0.18), h * 0.5, w * 0.08, h * 0.94, roleColor(roles, i), 0.18 + i * 0.06, 0, 0));
+          }
+        } else if (variant === "mosaic") {
+          elements.push(densityPatch(w * 0.48, h * 0.5, w * 0.54, h * 0.54, roles, rng, "checker", 0, 0.7));
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.58, h * 0.58, roles.dark, 10, 0.35, 0, 18));
+        } else {
+          elements.push(blobPanel(w * 0.72, h * 0.28, w * 0.34, h * 0.28, roles.support, 0.38, -14));
+          elements.push(solidPanel(w * 0.34, h * 0.72, w * 0.62, h * 0.18, roles.accent, 0.44, -8, 26));
+          elements.push(ellipsePanel(w * 0.28, h * 0.28, w * 0.18, h * 0.14, roles.quiet, 0.42, 10));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.53, 1.38 * u, pick([-14, -4, 9, 16], rng), options, 1));
+        if (rng() > 0.34) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.76, h * 0.74, 0.52 * u, -12, 0.52));
+        return elements.join("");
+      }
+
+      if (family === "suspend") {
+        const railY = variant === "side" ? h * 0.34 : h * 0.18;
+        if (variant === "rail") {
+          elements.push(solidPanel(w * 0.5, railY, w * 0.74, h * 0.09, roles.accent, 0.66, 0, 30));
+          elements.push(rulerTicks(w * 0.5, railY + h * 0.08, w * 0.58, roles, rng, 0, 8));
+        } else {
+          elements.push(longLine(w * 0.14, railY, w * 0.86, railY + (variant === "side" ? h * 0.12 : 0), roles.dark, 12, 0.52));
+        }
+        const anchorX = variant === "side" ? w * 0.72 : variant === "pin" ? w * 0.34 : w * 0.5;
+        const subjectY = variant === "weight" ? h * 0.64 : h * 0.55;
+        elements.push(hangingCord(anchorX, railY, subjectY - h * 0.16, roles, rng, variant === "pin" ? 26 : 48));
+        if (variant === "pin") {
+          elements.push(ringLine(anchorX, railY, w * 0.12, h * 0.08, roles.quiet, 8, 0.38, -10));
+          elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.7, h * 0.3, 0.44 * u, 18, 0.52));
+        } else if (variant === "weight") {
+          elements.push(solidPanel(w * 0.3, h * 0.72, w * 0.34, h * 0.12, roles.support, 0.48, -12, 24));
+          elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.75, h * 0.75, 0.48 * u, -18, 0.5));
+        } else if (variant === "side") {
+          elements.push(densityPatch(w * 0.18, h * 0.72, w * 0.22, h * 0.18, roles, rng, "grid", -8, 0.42));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, anchorX + (rng() - 0.5) * w * 0.06, subjectY, 1.36 * u, pick([-10, 6, 14], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "vessel") {
+        const bowl = `M${w * 0.18},${h * 0.54} C${w * 0.28},${h * 0.84} ${w * 0.74},${h * 0.86} ${w * 0.84},${h * 0.54} H${w * 0.18} Z`;
+        if (variant === "pocket") {
+          elements.push(filled(bowl, roles.support, 0.48));
+          elements.push(solidPanel(w * 0.52, h * 0.48, w * 0.68, h * 0.12, roles.dark, 0.46, -5, 8));
+          elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.24, h * 0.38, 0.52 * u, -16, 0.58));
+        } else if (variant === "stack") {
+          for (let i = 0; i < 4; i += 1) {
+            elements.push(solidPanel(w * (0.36 + i * 0.08), h * (0.62 - i * 0.1), w * 0.52, h * 0.1, roleColor(roles, i), 0.42 + i * 0.05, -12 + i * 9, 20));
+          }
+          elements.push(rectOutline(w * 0.5, h * 0.56, w * 0.62, h * 0.48, roles.quiet, 8, 0.38, -8, 28));
+        } else if (variant === "bowl") {
+          elements.push(filled(bowl, roles.quiet, 0.36));
+          elements.push(ringLine(w * 0.5, h * 0.52, w * 0.34, h * 0.08, roles.dark, 10, 0.45, 0));
+          elements.push(densityPatch(w * 0.52, h * 0.67, w * 0.36, h * 0.14, roles, rng, "wave", 0, 0.5));
+        } else if (variant === "cradle") {
+          elements.push(linePath(`M${w * 0.16},${h * 0.58} C${w * 0.3},${h * 0.8} ${w * 0.72},${h * 0.8} ${w * 0.86},${h * 0.58}`, roles.dark, 13, 0.5));
+          elements.push(looseOrbitLines(w * 0.5, h * 0.55, w * 0.32, h * 0.18, roles, rng, 2));
+        } else {
+          elements.push(solidPanel(w * 0.5, h * 0.68, w * 0.74, h * 0.1, roles.dark, 0.46, 0, 12));
+          elements.push(solidPanel(w * 0.24, h * 0.54, w * 0.12, h * 0.46, roles.support, 0.36, 5, 32));
+          elements.push(solidPanel(w * 0.76, h * 0.52, w * 0.12, h * 0.5, roles.accent, 0.38, -5, 32));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.48, 1.28 * u, pick([-14, -4, 10, 18], rng), options, 1));
+        if (rng() > 0.45) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.72, h * 0.3, 0.48 * u, 14, 0.52));
+        return elements.join("");
+      }
+
+      if (family === "network") {
+        const points = variant === "triangle"
+          ? [[w * 0.24, h * 0.68], [w * 0.42, h * 0.28], [w * 0.78, h * 0.58], [w * 0.24, h * 0.68]]
+          : variant === "mesh"
+            ? [[w * 0.16, h * 0.24], [w * 0.82, h * 0.2], [w * 0.7, h * 0.78], [w * 0.28, h * 0.7], [w * 0.5, h * 0.42]]
+            : variant === "route"
+              ? [[w * 0.12, h * 0.62], [w * 0.28, h * 0.36], [w * 0.52, h * 0.44], [w * 0.7, h * 0.22], [w * 0.9, h * 0.38]]
+              : [[w * 0.2, h * 0.32], [w * 0.36, h * 0.68], [w * 0.58, h * 0.36], [w * 0.78, h * 0.7]];
+        elements.push(linkedNodes(points, roles, rng, variant === "triangle", 0.48));
+        if (variant === "map" || variant === "pins") elements.push(dashedCurvePath(`M${w * 0.14},${h * 0.78} C${w * 0.28},${h * 0.18} ${w * 0.66},${h * 0.88} ${w * 0.88},${h * 0.24}`, roles.quiet, 8, 0.48, "18 20"));
+        if (variant === "mesh") {
+          elements.push(longLine(w * 0.16, h * 0.24, w * 0.7, h * 0.78, roles.quiet, 6, 0.36));
+          elements.push(longLine(w * 0.82, h * 0.2, w * 0.28, h * 0.7, roles.quiet, 6, 0.36));
+        }
+        const sx = variant === "route" ? w * 0.5 : w * 0.48;
+        const sy = variant === "pins" ? h * 0.58 : h * 0.5;
+        elements.push(subjectAt(main, colors, bg, rng, roles, sx, sy, 1.2 * u, pick([-12, 6, 16], rng), options, 1));
+        if (rng() > 0.35) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.76, h * 0.32, 0.44 * u, -12, 0.5));
+        return elements.join("");
+      }
+
+      if (family === "ribbon") {
+        if (variant === "vertical") {
+          elements.push(curtainStrips(w * 0.52, h * 0.5, w * 0.44, h * 0.84, roles, rng, 4, 0));
+          elements.push(looseOrbitLines(w * 0.52, h * 0.5, w * 0.28, h * 0.42, roles, rng, 2));
+        } else if (variant === "cross") {
+          elements.push(solidPanel(w * 0.5, h * 0.46, w * 1.08, h * 0.1, roles.accent, 0.56, -28, 2));
+          elements.push(solidPanel(w * 0.5, h * 0.54, w * 1.02, h * 0.1, roles.support, 0.52, 24, 2));
+          elements.push(dashedCurvePath(`M${w * 0.08},${h * 0.78} C${w * 0.38},${h * 0.28} ${w * 0.56},${h * 0.76} ${w * 0.92},${h * 0.18}`, roles.dark, 7, 0.42, "22 16"));
+        } else if (variant === "spiral") {
+          elements.push(springMark(w * 0.5, h * 0.5, roles.accent, 0.62, -8));
+          elements.push(ellipsePanel(w * 0.52, h * 0.5, w * 0.32, h * 0.24, roles.support, 0.32, 8));
+        } else if (variant === "ladder") {
+          for (let i = 0; i < 5; i += 1) elements.push(solidPanel(w * 0.5, h * (0.24 + i * 0.13), w * 0.5, h * 0.055, roleColor(roles, i), 0.46, -8, 20));
+          elements.push(longLine(w * 0.28, h * 0.18, w * 0.28, h * 0.82, roles.dark, 9, 0.34));
+          elements.push(longLine(w * 0.72, h * 0.18, w * 0.72, h * 0.82, roles.dark, 9, 0.34));
+        } else {
+          elements.push(solidPanel(w * 0.5, h * 0.48, w * 1.14, h * 0.18, roles.support, 0.58, -16, 36));
+          elements.push(solidPanel(w * 0.56, h * 0.54, w * 1.04, h * 0.09, roles.dark, 0.46, -16, 18));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.52, 1.28 * u, pick([-10, 4, 14], rng), options, 1));
+        if (rng() > 0.4) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 1, w * 0.22, h * 0.24, 0.48 * u, 16, 0.48));
+        return elements.join("");
+      }
+
+      if (family === "array") {
+        if (variant === "pills") {
+          for (let i = 0; i < 6; i += 1) elements.push(solidPanel(w * (0.2 + i * 0.11), h * (0.32 + (i % 2) * 0.14), w * 0.1, h * 0.34, roleColor(roles, i), 0.46 + (i % 2) * 0.12, 0, 30));
+          elements.push(longLine(w * 0.16, h * 0.56, w * 0.84, h * 0.56, roles.dark, 12, 0.48));
+        } else if (variant === "dots-focus") {
+          elements.push(densityPatch(w * 0.5, h * 0.5, w * 0.68, h * 0.68, roles, rng, "dots", 0, 0.52));
+          elements.push(ellipsePanel(w * 0.58, h * 0.46, w * 0.08, h * 0.08, roles.accent, 0.92, 0));
+        } else if (variant === "pearl-arc") {
+          for (let i = 0; i < 9; i += 1) {
+            const angle = -150 + i * 27;
+            const rad = angle * Math.PI / 180;
+            elements.push(ellipsePanel(w * 0.52 + Math.cos(rad) * w * 0.34, h * 0.55 + Math.sin(rad) * h * 0.24, w * 0.045, h * 0.045, roleColor(roles, i), 0.54, 0));
+          }
+        } else if (variant === "falling") {
+          for (let i = 0; i < 7; i += 1) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, i, w * (0.18 + i * 0.1), h * (0.18 + i * 0.09), (0.34 + i * 0.03) * u, -24 + i * 8, 0.34 + i * 0.04));
+        } else {
+          elements.push(cornerTicks(w, h, roles, rng, 62));
+          elements.push(densityPatch(w * 0.2, h * 0.2, w * 0.18, h * 0.18, roles, rng, "checker", 0, 0.42));
+          elements.push(densityPatch(w * 0.8, h * 0.8, w * 0.18, h * 0.18, roles, rng, "checker", 0, 0.42));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.55, 1.2 * u, pick([-12, 5, 15], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "stem") {
+        if (variant === "vase") {
+          elements.push(filled(`M${w * 0.38},${h * 0.74} L${w * 0.62},${h * 0.74} L${w * 0.57},${h * 0.9} H${w * 0.43} Z`, roles.quiet, 0.55));
+          for (let i = 0; i < 5; i += 1) {
+            const x = w * (0.36 + i * 0.07);
+            elements.push(linePath(`M${w * 0.5},${h * 0.74} C${x},${h * 0.48} ${x + (i - 2) * 22},${h * 0.36} ${x},${h * 0.2 + (i % 2) * h * 0.08}`, roleColor(roles, i), 7, 0.5));
+            elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, i, x, h * 0.2 + (i % 2) * h * 0.08, 0.34 * u, -16 + i * 8, 0.48));
+          }
+        } else if (variant === "field") {
+          for (let i = 0; i < 7; i += 1) {
+            const x = w * (0.1 + i * 0.13);
+            const top = h * (0.28 + rng() * 0.2);
+            elements.push(linePath(`M${x},${h * 0.95} L${x + (rng() - 0.5) * w * 0.12},${top}`, roleColor(roles, i), 7, 0.42));
+            if (i % 2 === 0) elements.push(ellipsePanel(x + 14, top, w * 0.05, h * 0.05, roleColor(roles, i + 1), 0.62, 0));
+          }
+        } else if (variant === "orbit") {
+          elements.push(looseOrbitLines(w * 0.5, h * 0.5, w * 0.36, h * 0.28, roles, rng, 3));
+          elements.push(dashedCurvePath(`M${w * 0.2},${h * 0.72} C${w * 0.44},${h * 0.12} ${w * 0.64},${h * 0.9} ${w * 0.86},${h * 0.24}`, roles.accent, 7, 0.44, "14 18"));
+        } else {
+          elements.push(curtainStrips(w * 0.5, h * 0.52, w * 0.56, h * 0.82, roles, rng, 5, 0));
+          elements.push(waveCluster(w * 0.5, h * 0.72, roles.accent, 0.42, 0));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.52, 1.14 * u, pick([-8, 6, 12], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "portal") {
+        if (variant === "screen") {
+          elements.push(solidPanel(w * 0.5, h * 0.5, w * 0.7, h * 0.58, roles.quiet, 0.32, 0, 20));
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.72, h * 0.6, roles.dark, 10, 0.5, 0, 22));
+          elements.push(densityPatch(w * 0.52, h * 0.72, w * 0.38, h * 0.12, roles, rng, "bars", 0, 0.42));
+        } else if (variant === "folds") {
+          for (let i = 0; i < 5; i += 1) elements.push(solidPanel(w * (0.28 + i * 0.11), h * 0.5, w * 0.13, h * 0.72, roleColor(roles, i), 0.22 + i * 0.05, i % 2 ? -5 : 5, 0));
+        } else if (variant === "split") {
+          elements.push(solidPanel(w * 0.32, h * 0.5, w * 0.34, h * 0.7, roles.support, 0.44, 0, 0));
+          elements.push(solidPanel(w * 0.68, h * 0.5, w * 0.34, h * 0.7, roles.quiet, 0.34, 0, 0));
+          elements.push(longLine(w * 0.5, h * 0.12, w * 0.5, h * 0.88, roles.dark, 9, 0.52));
+        } else {
+          elements.push(rectOutline(w * 0.5, h * 0.56, w * 0.62, h * 0.48, roles.quiet, 11, 0.42, -4, 18));
+          elements.push(solidPanel(w * 0.5, h * 0.78, w * 0.68, h * 0.08, roles.dark, 0.48, 0, 18));
+          elements.push(solidPanel(w * 0.24, h * 0.38, w * 0.08, h * 0.24, roles.accent, 0.5, 0, 12));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.5, 1.24 * u, pick([-8, 4, 12], rng), options, 1));
+        if (rng() > 0.42) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, 0, w * 0.78, h * 0.22, 0.44 * u, 12, 0.48));
+        return elements.join("");
+      }
+
+      if (family === "measure") {
+        if (variant === "ruler") {
+          elements.push(rulerTicks(w * 0.5, h * 0.18, w * 0.66, roles, rng, 0, 10));
+          elements.push(rulerTicks(w * 0.18, h * 0.5, h * 0.56, roles, rng, 90, 8));
+        } else if (variant === "meter") {
+          elements.push(ringLine(w * 0.5, h * 0.52, w * 0.34, h * 0.34, roles.quiet, 12, 0.4, 0));
+          for (let i = 0; i < 9; i += 1) {
+            const angle = -150 + i * 37;
+            const rad = angle * Math.PI / 180;
+            elements.push(longLine(w * 0.5 + Math.cos(rad) * w * 0.24, h * 0.52 + Math.sin(rad) * h * 0.24, w * 0.5 + Math.cos(rad) * w * 0.3, h * 0.52 + Math.sin(rad) * h * 0.3, roles.dark, 5, 0.38));
+          }
+        } else if (variant === "corners") {
+          elements.push(cornerTicks(w, h, roles, rng, 58));
+          elements.push(rectOutline(w * 0.5, h * 0.5, w * 0.62, h * 0.62, roles.quiet, 7, 0.28, 0, 0));
+        } else {
+          elements.push(densityPatch(w * 0.22, h * 0.5, w * 0.18, h * 0.44, roles, rng, "bars", 0, 0.42));
+          elements.push(densityPatch(w * 0.78, h * 0.5, w * 0.18, h * 0.44, roles, rng, "bars", 0, 0.42));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.54, 1.28 * u, pick([-12, 6, 14], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "curtain") {
+        if (variant === "scallop") {
+          elements.push(scallopBand(w * 0.5, h * 0.32, w * 0.76, h * 0.28, roles, rng, 0));
+          elements.push(curtainStrips(w * 0.5, h * 0.56, w * 0.66, h * 0.5, roles, rng, 4, 0));
+        } else if (variant === "panels") {
+          elements.push(curtainStrips(w * 0.5, h * 0.5, w * 0.72, h * 0.84, roles, rng, 6, 0));
+          elements.push(longLine(w * 0.2, h * 0.2, w * 0.8, h * 0.2, roles.dark, 10, 0.42));
+        } else if (variant === "wave") {
+          for (let i = 0; i < 5; i += 1) elements.push(linePath(`M${w * 0.08},${h * (0.22 + i * 0.12)} C${w * 0.28},${h * (0.1 + i * 0.12)} ${w * 0.68},${h * (0.34 + i * 0.1)} ${w * 0.92},${h * (0.18 + i * 0.12)}`, roleColor(roles, i), 10, 0.36));
+        } else {
+          elements.push(solidPanel(w * 0.38, h * 0.5, w * 0.32, h * 0.86, roles.support, 0.4, 0, 0));
+          elements.push(solidPanel(w * 0.64, h * 0.5, w * 0.26, h * 0.86, bg, 1, 0, 0));
+          elements.push(solidPanel(w * 0.7, h * 0.5, w * 0.28, h * 0.86, roles.quiet, 0.32, 0, 0));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.56, 1.18 * u, pick([-10, 5, 15], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "weave") {
+        if (variant === "pills") {
+          for (let i = 0; i < 6; i += 1) elements.push(solidPanel(w * (0.22 + i * 0.1), h * 0.58, w * 0.08, h * 0.44, roleColor(roles, i), 0.58, 0, 34));
+          elements.push(solidPanel(w * 0.5, h * 0.55, w * 0.74, h * 0.08, roles.dark, 0.5, 0, 4));
+        } else if (variant === "bars") {
+          for (let i = 0; i < 7; i += 1) elements.push(solidPanel(w * 0.5, h * (0.22 + i * 0.09), w * (0.46 + (i % 3) * 0.12), h * 0.042, roleColor(roles, i), 0.5, -8 + (i % 2) * 16, 2));
+        } else if (variant === "cables") {
+          for (let i = 0; i < 3; i += 1) elements.push(linePath(`M${w * 0.04},${h * (0.28 + i * 0.15)} C${w * 0.3},${h * (0.12 + i * 0.22)} ${w * 0.62},${h * (0.56 - i * 0.08)} ${w * 0.96},${h * (0.28 + i * 0.15)}`, roleColor(roles, i), 12, 0.5));
+        } else {
+          elements.push(looseOrbitLines(w * 0.5, h * 0.5, w * 0.28, h * 0.28, roles, rng, 4));
+          elements.push(densityPatch(w * 0.5, h * 0.5, w * 0.4, h * 0.4, roles, rng, "grid", 14, 0.32));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.5, h * 0.5, 1.2 * u, pick([-8, 8, 18], rng), options, 1));
+        return elements.join("");
+      }
+
+      if (family === "pile") {
+        if (variant === "shards") {
+          for (let i = 0; i < 8; i += 1) {
+            const x = w * (0.2 + rng() * 0.58);
+            const y = h * (0.2 + rng() * 0.58);
+            const kind = pick(["triangle", "rect", "capsule"], rng);
+            const body = kind === "triangle"
+              ? trianglePanel(x, y, 60 + rng() * 50, roleColor(roles, i), 0.44, rng() * 120)
+              : solidPanel(x, y, w * (0.1 + rng() * 0.14), h * (0.05 + rng() * 0.14), roleColor(roles, i), 0.44, rng() * 80 - 40, kind === "capsule" ? 32 : 4);
+            elements.push(body);
+          }
+        } else if (variant === "tabs") {
+          for (let i = 0; i < 5; i += 1) elements.push(solidPanel(w * (0.32 + i * 0.08), h * (0.72 - i * 0.11), w * 0.38, h * 0.12, roleColor(roles, i), 0.5, -12 + i * 10, 20));
+        } else if (variant === "soft") {
+          elements.push(blobPanel(w * 0.38, h * 0.48, w * 0.3, h * 0.28, roles.support, 0.44, -18));
+          elements.push(blobPanel(w * 0.62, h * 0.56, w * 0.26, h * 0.24, roles.accent, 0.38, 16));
+          elements.push(ellipsePanel(w * 0.48, h * 0.28, w * 0.18, h * 0.14, roles.quiet, 0.44, 0));
+        } else {
+          for (let i = 0; i < 5; i += 1) elements.push(companionAt(main, seededCompanions, colors, bg, rng, roles, i, w * 0.34 + i * w * 0.08, h * 0.72 - i * h * 0.11, (0.4 + i * 0.04) * u, -18 + i * 11, 0.42 + i * 0.04));
+          elements.push(solidPanel(w * 0.58, h * 0.5, w * 0.12, h * 0.7, roles.dark, 0.36, 0, 20));
+        }
+        elements.push(subjectAt(main, colors, bg, rng, roles, w * 0.52, h * 0.54, 1.22 * u, pick([-16, -6, 8, 18], rng), options, 1));
+        return elements.join("");
+      }
+
+      return renderFieldComposition(main, lineItem, colors, bg, rng, w, h, u, supportItems, roles, companionSeed);
+    }
+
+    function compositionTemplates(rng, w, h) {
+      const u = Math.min(w, h) / 800;
+      const templates = [
+        {
+          name: "left-crop",
+          main: [w * 0.38, h * 0.55, 1.86 * u, -8],
+          cropMain: [w * 0.1, h * 0.52, 3.65 * u, -12],
+          fields: [
+            { kind: "blob", cx: w * 0.88, cy: h * 0.24, rx: w * 0.34, ry: h * 0.24, colorIndex: 2, opacity: 0.86, rot: -8 },
+            { kind: "rect", x: w * 0.54, y: h * 0.68, w: w * 0.56, h: h * 0.18, r: 20, colorIndex: 4, opacity: 0.34, rot: -12 }
+          ],
+          curves: [
+            { d: `M${w * -0.1},${h * 0.78} C${w * 0.2},${h * 0.28} ${w * 0.62},${h * 0.94} ${w * 1.12},${h * 0.26}`, colorIndex: 5, width: 24, opacity: 0.5 }
+          ]
+        },
+        {
+          name: "top-right-crop",
+          main: [w * 0.62, h * 0.36, 1.72 * u, 12],
+          cropMain: [w * 0.78, h * 0.2, 3.35 * u, 18],
+          fields: [
+            { kind: "ellipse", cx: w * 0.18, cy: h * 0.8, rx: w * 0.28, ry: h * 0.18, colorIndex: 3, opacity: 0.82, rot: 0 },
+            { kind: "blob", cx: w * 0.18, cy: h * 0.32, rx: w * 0.18, ry: h * 0.22, colorIndex: 4, opacity: 0.56, rot: 14 }
+          ],
+          curves: [
+            { d: `M${w * 0.05},${h * 0.16} C${w * 0.44},${h * 0.08} ${w * 0.5},${h * 0.56} ${w * 1.05},${h * 0.48}`, colorIndex: 1, width: 28, opacity: 0.52 }
+          ]
+        },
+        {
+          name: "bottom-crop",
+          main: [w * 0.48, h * 0.68, 1.88 * u, 4],
+          cropMain: [w * 0.52, h * 0.98, 4.25 * u, 4],
+          fields: [
+            { kind: "rect", x: w * -0.04, y: h * 0.12, w: w * 0.62, h: h * 0.22, r: 12, colorIndex: 1, opacity: 0.74, rot: -5 },
+            { kind: "blob", cx: w * 0.78, cy: h * 0.44, rx: w * 0.22, ry: h * 0.26, colorIndex: 2, opacity: 0.74, rot: -20 }
+          ],
+          curves: [
+            { d: `M${w * 0.22},${h * -0.08} C${w * 0.14},${h * 0.28} ${w * 0.88},${h * 0.34} ${w * 0.72},${h * 0.9}`, colorIndex: 5, width: 22, opacity: 0.45 }
+          ]
+        },
+        {
+          name: "quiet-edge",
+          main: [w * 0.6, h * 0.58, 1.78 * u, -16],
+          cropMain: [w * 0.68, h * 0.6, 3.25 * u, -22],
+          fields: [
+            { kind: "blob", cx: w * 0.02, cy: h * 0.54, rx: w * 0.36, ry: h * 0.5, colorIndex: 4, opacity: 0.74, rot: 8 }
+          ],
+          curves: [
+            { d: `M${w * -0.04},${h * 0.24} C${w * 0.24},${h * 0.56} ${w * 0.72},${h * 0.1} ${w * 1.06},${h * 0.42}`, colorIndex: 3, width: 30, opacity: 0.48 }
+          ]
+        },
+        {
+          name: "giant-detail",
+          main: [w * 0.5, h * 0.48, 1.72 * u, 8],
+          cropMain: [w * 0.46, h * 0.45, 4.95 * u, 10],
+          fields: [
+            { kind: "rect", x: w * 0.65, y: h * -0.08, w: w * 0.38, h: h * 0.82, r: 32, colorIndex: 4, opacity: 0.46, rot: 16 },
+            { kind: "ellipse", cx: w * 0.2, cy: h * 0.18, rx: w * 0.18, ry: h * 0.16, colorIndex: 2, opacity: 0.72, rot: 0 }
+          ],
+          curves: []
+        },
+        {
+          name: "corner-arrival",
+          main: [w * 0.28, h * 0.74, 1.9 * u, -20],
+          cropMain: [w * -0.02, h * 1.02, 4.15 * u, -30],
+          fields: [
+            { kind: "blob", cx: w * 0.7, cy: h * 0.28, rx: w * 0.28, ry: h * 0.22, colorIndex: 1, opacity: 0.7, rot: 18 },
+            { kind: "rect", x: w * 0.42, y: h * 0.68, w: w * 0.72, h: h * 0.16, r: 44, colorIndex: 3, opacity: 0.6, rot: -10 }
+          ],
+          curves: [
+            { d: `M${w * 0.32},${h * 1.05} C${w * 0.5},${h * 0.55} ${w * 0.48},${h * 0.22} ${w * 0.96},${h * -0.06}`, colorIndex: 5, width: 24, opacity: 0.48 }
+          ]
+        }
+      ];
+      return pick(templates, rng);
+    }
+
+    function renderPoster(index, seed, mode = "field") {
+      const rng = rngFrom(seed + index * 9973);
+      const w = 800;
+      const h = 800;
+      const u = Math.min(w, h) / 800;
+      const baseColors = palette().colors;
+      const bgIndex = Math.floor(rng() * baseColors.length);
+      const colors = [baseColors[bgIndex], ...baseColors.filter((_, index) => index !== bgIndex)];
+      const bg = colors[0];
+      const chosen = selectedItems();
+      if (!chosen.length) {
+        return `<svg width="${outputSvgSize}" height="${outputSvgSize}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+          ${filled(roundedRectPath(0, 0, w, h, 0), bg)}
+        </svg>`;
+      }
+      const shuffled = shuffle(chosen, rng);
+      const areaChoices = shuffled.filter(item => itemKind(item) === "area");
+      const lineChoices = shuffled.filter(item => itemKind(item) === "line");
+      const main = areaChoices[0] || lineChoices[0] || shuffled[0];
+      const lineItem = lineChoices[0] || null;
+      const roles = compositionRoles(colors, rng);
+      const companion = pickKeywordCompanion(main, shuffled, rng);
+      const elements = [
+        filled(roundedRectPath(0, 0, w, h, 0), bg)
+      ];
+
+      if (mode && typeof mode === "object" && mode.engine === "grammar") {
+        elements.push(renderGrammarComposition(mode, main, lineItem, colors, bg, rng, w, h, u, shuffled, roles, companion));
+      } else if (compositionTemplateBank().includes(mode)) {
+        elements.push(renderTemplateComposition(mode, main, lineItem, colors, bg, rng, w, h, u, shuffled, roles, companion));
+      } else if (mode === "skeleton") {
+        elements.push(renderSkeletonComposition(main, lineItem, colors, bg, rng, w, h, u, shuffled, roles, companion));
+      } else if (mode === "rhythm") {
+        elements.push(renderRhythmComposition(main, lineItem, colors, bg, rng, w, h, u, shuffled, roles, companion));
+      } else {
+        elements.push(renderFieldComposition(main, lineItem, colors, bg, rng, w, h, u, shuffled, roles, companion));
+      }
+
+      return `<svg width="${outputSvgSize}" height="${outputSvgSize}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+        ${elements.join("")}
+      </svg>`;
+    }
+
+    function generateNine(forceNewSeed = false) {
+      if (forceNewSeed) state.seed = Math.floor(Math.random() * 10000000);
+      renderRatios();
+      const modes = mixedCompositionModes(state.seed);
+      state.modes = clonePlain(modes);
+      state.svgs = Array.from({ length: 9 }, (_, i) => safeSvgText(renderPoster(i, state.seed, modes[i])));
+      $("gallery").innerHTML = state.svgs.map((svg, i) => `
+        <div class="tile">
+          ${svg}
+          <div class="tile-actions">
+            <button class="copy-one" data-copy-svg="${i}">复制 SVG</button>
+          </div>
+        </div>
+      `).join("");
+      renderActiveTags();
+    }
+
+    function smartRandom() {
+      const rng = rngFrom(Math.floor(Math.random() * 10000000));
+      const all = [...builtinItems(), ...state.custom];
+      if (!all.length) {
+        randomizeActiveColors(rng);
+        renderPalettes();
+        generateNine(true);
+        showToast("请先上传图标");
+        return;
+      }
+      const areaItems = shuffle(all.filter(item => itemKind(item) === "area"), rng);
+      const lineItems = shuffle(all.filter(item => itemKind(item) === "line"), rng);
+      const areaCount = Math.min(areaItems.length, 1 + Math.floor(rng() * Math.min(3, Math.max(areaItems.length, 1))));
+      const lineCount = Math.min(lineItems.length, areaItems.length ? (rng() > 0.64 ? 1 : 0) : 1);
+      state.selected = new Set([
+        ...areaItems.slice(0, areaCount),
+        ...lineItems.slice(0, lineCount)
+      ].map(item => item.id));
+      randomizeActiveColors(rng);
+      renderPalettes();
+      renderKeywords();
+      generateNine(true);
+      showToast("已随机生成");
+    }
+
+    function safeSvgText(svg) {
+      return String(svg || "")
+        .replace(/<path\b([^>]*?)\/\s+([^>]*)>/gi, (match, before, after) => `<path${before} ${after.replace(/\/\s*$/, "")}/>`)
+        .replace(/\s(undefined|null)="[^"]*"/gi, "");
+    }
+
+    function downloadSvg(index) {
+      const svg = safeSvgText(state.svgs[index]);
+      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `women-illustration-${index + 1}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAll() {
+      if (!selectedItems().length) {
+        showToast("请先选择关键词");
+        return;
+      }
+      state.svgs.forEach((_, i) => setTimeout(() => downloadSvg(i), i * 90));
+      showToast("正在下载全部 SVG");
+    }
+
+    function legacyCopyText(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      textarea.style.top = "0";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      textarea.setSelectionRange(0, textarea.value.length);
+      const ok = document.execCommand && document.execCommand("copy");
+      textarea.remove();
+      if (!ok) throw new Error("legacy copy failed");
+    }
+
+    async function copySvg(index) {
+      const svg = safeSvgText(state.svgs[index]);
+      if (!svg) return;
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(svg);
+          } catch (err) {
+            legacyCopyText(svg);
+          }
+        } else {
+          legacyCopyText(svg);
+        }
+        showToast("SVG 内容已复制");
+      } catch (err) {
+        showToast("复制失败，请使用下载全部");
+      }
+    }
+
+    function showToast(text) {
+      const toast = $("toast");
+      toast.textContent = text;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1300);
+    }
+
+    function hexToRgb(hex) {
+      const clean = String(hex || "").replace("#", "");
+      if (!/^[0-9a-f]{6}$/i.test(clean)) return null;
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16)
+      };
+    }
+
+    function rgbToHex(r, g, b) {
+      return `#${[r, g, b].map(value => clamp(Math.round(value), 0, 255).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+    }
+
+    function rgbDistance(a, b) {
+      return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+    }
+
+    function extractColorsFromPixels(data, maxColors = maxSchemeColors) {
+      const buckets = new Map();
+      const stride = Math.max(4, Math.floor(data.length / 4 / 14000) * 4);
+      for (let i = 0; i < data.length; i += stride * 4) {
+        const alpha = data[i + 3];
+        if (alpha < 128) continue;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const sat = max ? (max - min) / max : 0;
+        const lum = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255;
+        if ((lum > 0.96 && sat < 0.08) || (lum < 0.04 && sat < 0.08)) continue;
+        const key = `${r >> 4}-${g >> 4}-${b >> 4}`;
+        const bucket = buckets.get(key) || { r: 0, g: 0, b: 0, count: 0, sat: 0 };
+        bucket.r += r;
+        bucket.g += g;
+        bucket.b += b;
+        bucket.count += 1;
+        bucket.sat += sat;
+        buckets.set(key, bucket);
+      }
+      const ranked = [...buckets.values()].map(bucket => {
+        const rgb = {
+          r: bucket.r / bucket.count,
+          g: bucket.g / bucket.count,
+          b: bucket.b / bucket.count
+        };
+        const avgSat = bucket.sat / bucket.count;
+        return {
+          ...rgb,
+          score: bucket.count * (0.72 + avgSat * 0.72)
+        };
+      }).sort((a, b) => b.score - a.score);
+      const picked = [];
+      ranked.forEach(color => {
+        if (picked.length >= maxColors) return;
+        const farEnough = picked.every(existing => rgbDistance(existing, color) > 34);
+        if (farEnough) picked.push(color);
+      });
+      ranked.forEach(color => {
+        if (picked.length >= maxColors) return;
+        const farEnough = picked.every(existing => rgbDistance(existing, color) > 20);
+        if (farEnough) picked.push(color);
+      });
+      return picked.map(color => rgbToHex(color.r, color.g, color.b)).slice(0, maxColors);
+    }
+
+    function extractPaletteFromImage(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        showToast("请选择图片文件");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 180;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const width = Math.max(1, Math.round(img.width * scale));
+          const height = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (!ctx) {
+            showToast("无法读取图片颜色");
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const colors = extractColorsFromPixels(ctx.getImageData(0, 0, width, height).data, maxSchemeColors);
+          addPaletteScheme(colors.length ? colors : defaultColors, "图片");
+          showToast("已从图片提取配色");
+        };
+        img.onerror = () => showToast("图片读取失败");
+        img.src = reader.result;
+      };
+      reader.onerror = () => showToast("图片读取失败");
+      reader.readAsDataURL(file);
+    }
+
+    function applyColorValue(index, value) {
+      const hex = normalizedHex(value);
+      if (!hex) return false;
+      state.colors[index] = hex;
+      saveColors();
+      generateNine(false);
+      return true;
+    }
+
+    function randomizeActiveColors(rng) {
+      const indexes = state.colors.map((_, index) => index);
+      const maxCount = Math.min(maxActiveColors, indexes.length);
+      const minCount = Math.min(minActiveColors, indexes.length);
+      const count = minCount + Math.floor(rng() * (maxCount - minCount + 1));
+      state.activeColorIndexes = new Set(shuffle(indexes, rng).slice(0, count).sort((a, b) => a - b));
+      saveActiveColorIndexes();
+    }
+
+    function toggleColorIndex(index) {
+      const active = ensureActiveColorIndexes();
+      if (state.activeColorIndexes.has(index)) {
+        if (active.length <= 1) {
+          showToast("至少选择 1 个颜色");
+          return;
+        }
+        state.activeColorIndexes.delete(index);
+      } else {
+        state.activeColorIndexes.add(index);
+      }
+      saveActiveColorIndexes();
+      renderPalettes();
+      generateNine(true);
+      showToast("已更新配色");
+    }
+
+    function toggleIcon(id) {
+      if (state.selected.has(id)) state.selected.delete(id);
+      else state.selected.add(id);
+      renderKeywords();
+      generateNine(true);
+    }
+
+    document.addEventListener("click", (event) => {
+      const deleteBtn = event.target.closest("[data-delete-icon]");
+      if (deleteBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = deleteBtn.dataset.deleteIcon;
+        if (deleteBtn.dataset.deleteKind === "custom") {
+          state.custom = state.custom.filter(item => item.id !== id);
+          saveCustomIcons();
+        } else {
+          state.removedBuiltins.add(id);
+          saveRemovedBuiltins();
+        }
+        state.selected.delete(id);
+        renderKeywords();
+        generateNine(true);
+        showToast("已删除图标");
+        return;
+      }
+
+      const toggleBtn = event.target.closest("[data-toggle-icon]");
+      if (toggleBtn) {
+        toggleIcon(toggleBtn.dataset.toggleIcon);
+        return;
+      }
+
+      const deleteSchemeBtn = event.target.closest("[data-delete-scheme]");
+      if (deleteSchemeBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        deletePaletteScheme(deleteSchemeBtn.dataset.deleteScheme);
+        return;
+      }
+
+      const schemeBtn = event.target.closest("[data-palette-scheme]");
+      if (schemeBtn) {
+        if (event.target.closest("[data-scheme-name]")) return;
+        activatePaletteScheme(schemeBtn.dataset.paletteScheme);
+        return;
+      }
+
+      const addSchemeBtn = event.target.closest("#addPaletteScheme");
+      if (addSchemeBtn) {
+        addPaletteScheme(defaultColors, "方案");
+        showToast("已添加配色方案");
+        return;
+      }
+
+      const addColorBtn = event.target.closest("#addColor");
+      if (addColorBtn) {
+        if (state.colors.length >= maxSchemeColors) {
+          showToast("每套方案最多 10 个颜色");
+          return;
+        }
+        const nextIndex = state.colors.length;
+        state.colors.push(defaultColors[state.colors.length % defaultColors.length]);
+        state.activeColorIndexes.add(nextIndex);
+        ensureActiveColorIndexes();
+        saveColors();
+        saveActiveColorIndexes();
+        renderPalettes();
+        generateNine(true);
+        return;
+      }
+
+      const deleteColorBtn = event.target.closest("[data-delete-color]");
+      if (deleteColorBtn) {
+        const index = Number(deleteColorBtn.dataset.deleteColor);
+        if (state.colors.length <= 1) {
+          showToast("至少保留 1 个颜色");
+          return;
+        }
+        state.colors.splice(index, 1);
+        state.activeColorIndexes = new Set([...state.activeColorIndexes]
+          .filter(value => value !== index)
+          .map(value => value > index ? value - 1 : value));
+        ensureActiveColorIndexes();
+        saveColors();
+        saveActiveColorIndexes();
+        renderPalettes();
+        generateNine(true);
+        showToast("已删除颜色");
+        return;
+      }
+
+      const colorRow = event.target.closest("[data-toggle-color]");
+      if (colorRow && !event.target.closest("input, button")) {
+        toggleColorIndex(Number(colorRow.dataset.toggleColor));
+        return;
+      }
+
+      const deleteGroupBtn = event.target.closest("[data-delete-group]");
+      if (deleteGroupBtn) {
+        deleteCategory(deleteGroupBtn.dataset.deleteGroup);
+        return;
+      }
+
+      const groupBtn = event.target.closest("[data-group]");
+      if (groupBtn) {
+        const group = baseGroups.find(g => g.id === groupBtn.dataset.group);
+        if (!group) return;
+        group.items.forEach(item => state.selected.add(item.id));
+        state.custom.filter(item => item.groupId === group.id).forEach(item => state.selected.add(item.id));
+        renderKeywords();
+        generateNine(true);
+      }
+
+      const copyBtn = event.target.closest("[data-copy-svg]");
+      if (copyBtn) {
+        copySvg(Number(copyBtn.dataset.copySvg));
+        return;
+      }
+
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const toggleBtn = event.target.closest("[data-toggle-icon]");
+      const colorRow = event.target.closest("[data-toggle-color]");
+      const categoryName = event.target.closest("[data-rename-group]");
+      const schemeName = event.target.closest("[data-scheme-name]");
+      if (toggleBtn && ["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+        toggleIcon(toggleBtn.dataset.toggleIcon);
+        return;
+      }
+      if (colorRow && event.target === colorRow && ["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+        toggleColorIndex(Number(colorRow.dataset.toggleColor));
+        return;
+      }
+      if (categoryName && event.key === "Enter") {
+        event.preventDefault();
+        categoryName.blur();
+      }
+      if (schemeName && event.key === "Enter") {
+        event.preventDefault();
+        schemeName.blur();
+      }
+    });
+
+    document.addEventListener("input", (event) => {
+      if (event.target.matches("[data-scheme-name]")) {
+        renamePaletteScheme(event.target.dataset.schemeName, event.target.value, false);
+        return;
+      }
+
+      if (event.target.matches("[data-color-hex]")) {
+        const index = Number(event.target.dataset.colorHex);
+        const hex = normalizedHex(event.target.value);
+        if (!hex) return;
+        state.colors[index] = hex;
+        const row = event.target.closest(".color-row");
+        const swatch = row?.querySelector(".color-swatch");
+        if (swatch) swatch.style.background = hex;
+        saveColors();
+        generateNine(false);
+      }
+    });
+
+    document.addEventListener("change", (event) => {
+      if (event.target.matches("[data-scheme-name]")) {
+        const ok = renamePaletteScheme(event.target.dataset.schemeName, event.target.value, true);
+        const scheme = paletteSchemeById(state.paletteSchemes, event.target.dataset.schemeName);
+        event.target.value = scheme ? scheme.name : "方案";
+        if (ok) renderPalettes();
+        return;
+      }
+
+      if (event.target.matches("[data-color-hex]")) {
+        const index = Number(event.target.dataset.colorHex);
+        if (applyColorValue(index, event.target.value)) {
+          event.target.value = state.colors[index].toUpperCase();
+          renderPalettes();
+        } else {
+          event.target.value = (state.colors[index] || defaultColors[0]).toUpperCase();
+          showToast("请输入有效 HEX");
+        }
+      }
+
+      if (event.target.matches("[data-rename-group]")) {
+        const ok = renameCategory(event.target.dataset.renameGroup, event.target.value);
+        if (!ok) {
+          const group = baseGroups.find(item => item.id === event.target.dataset.renameGroup);
+          event.target.value = group ? group.title : "未命名";
+        }
+      }
+
+      if (event.target.matches("[data-upload-group]")) {
+        uploadIcons(event.target.files, event.target.dataset.uploadGroup);
+        event.target.value = "";
+      }
+
+      if (event.target.matches("#paletteImage")) {
+        extractPaletteFromImage(event.target.files?.[0]);
+        event.target.value = "";
+      }
+    });
+
+    $("randomTop").addEventListener("click", smartRandom);
+    $("addCategory").addEventListener("click", addCategory);
+    $("generate").addEventListener("click", () => {
+      generateNine(true);
+      if (!selectedItems().length) showToast("请先上传或选择图标");
+    });
+    $("downloadAll").addEventListener("click", downloadAll);
+    $("resetColors").addEventListener("click", () => {
+      state.colors = [...defaultColors];
+      state.activeColorIndexes = new Set(defaultActiveColorIndexes(state.colors));
+      saveColors();
+      saveActiveColorIndexes();
+      renderPalettes();
+      generateNine(true);
+      showToast("已重置颜色");
+    });
+    $("restoreBuiltins").addEventListener("click", restoreDefaultCategories);
+
+    renderPalettes();
+    renderRatios();
+    renderKeywords();
+    generateNine(true);
+  </script>
+</body>
+</html>
